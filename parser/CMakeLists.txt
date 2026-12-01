@@ -6,15 +6,19 @@ add_executable(parser_cli main.cpp)
 target_link_libraries(parser_cli PRIVATE pascal_parser pascal_lexer)
 
 if(BUILD_TESTING)
-    add_executable(parser_lab1_tests tests/lab1/tests.cpp)
-    target_link_libraries(parser_lab1_tests PRIVATE pascal_parser)
-    foreach(n RANGE 1 4)
-        add_test(NAME parser.T${n} COMMAND ${CMAKE_COMMAND}
-            -DRUNNER=$<TARGET_FILE:parser_lab1_tests> -DCASE=T${n}
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lab1/run.cmake")
-        add_test(NAME parser.cli.T${n} COMMAND ${CMAKE_COMMAND}
-            -DCLI=$<TARGET_FILE:parser_cli> -DCASE=T${n}
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lab1/run.cmake")
+    foreach(lab IN ITEMS lab1 lab2)
+        set(runner parser_${lab}_tests)
+        add_executable(${runner} tests/${lab}/tests.cpp)
+        target_link_libraries(${runner} PRIVATE pascal_parser)
+        foreach(n RANGE 1 4)
+            add_test(NAME parser.${lab}.T${n} COMMAND ${CMAKE_COMMAND}
+                -DRUNNER=$<TARGET_FILE:${runner}> -DLAB=${lab} -DCASE=T${n}
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake")
+            add_test(NAME parser.${lab}.cli.T${n} COMMAND ${CMAKE_COMMAND}
+                -DCLI=$<TARGET_FILE:parser_cli> -DLAB=${lab} -DCASE=T${n}
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake")
+        endforeach()
     endforeach()
-    add_test(NAME parser.boundaries COMMAND parser_lab1_tests --boundaries)
+    add_test(NAME parser.lab1.boundaries COMMAND parser_lab1_tests --boundaries)
+    add_test(NAME parser.lab2.extra COMMAND parser_lab2_tests --extra)
 endif()

@@ -1,0 +1,26 @@
+Program
+  VarDeclaration: x : integer
+  VarDeclaration: a : integer
+  VarDeclaration: b : integer
+  VarDeclaration: c : integer
+  Block
+    Assignment
+      Target: x
+      Binary: + : integer
+        Variable: a
+        Binary: * : integer
+          Variable: b
+          Variable: c
+    Assignment
+      Target: x
+      Binary: * : integer
+        Binary: + : integer
+          Variable: a
+          Variable: b
+        Variable: c
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+x | переменная | integer | глобальная | 2:5
+a | переменная | integer | глобальная | 2:8
+b | переменная | integer | глобальная | 2:11
+c | переменная | integer | глобальная | 2:14

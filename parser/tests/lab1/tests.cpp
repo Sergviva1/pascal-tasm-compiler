@@ -53,7 +53,7 @@ void mandatoryCase(TokenStorage& input, int n) {
     footer(input, blockLine + (n == 2 ? 3 : 2));
 }
 
-void many(TokenStorage& input, int variables, int statements, TT type = TT::INTEGER_TYPE) {
+void many(TokenStorage& input, int variables, int statements) {
     header(input);
     if (variables > 0) input.add({TT::VAR, "var", 2, 1});
     for (int i = 0; i < variables; ++i) {
@@ -65,7 +65,7 @@ void many(TokenStorage& input, int variables, int statements, TT type = TT::INTE
             input.add({TT::COMMA, ",", i + 2, after});
         } else {
             input.add({TT::COLON, ":", i + 2, after});
-            input.add({type, type == TT::INTEGER_TYPE ? "integer" : "boolean", i + 2, after + 2});
+            input.add({TT::INTEGER_TYPE, "integer", i + 2, after + 2});
             input.add({TT::SEMICOLON, ";", i + 2, after + 9});
         }
     }
@@ -82,7 +82,7 @@ bool check(bool condition, const char* description) {
 }
 
 bool empty(const Result& result) {
-    return result.program.variableCount == 0 && result.symbols.count == 0 && result.program.statementCount == 0;
+    return result.symbols.count == 0 && result.program.statementCount == 0 && result.program.expressionCount == 0;
 }
 
 bool boundaries() {
@@ -91,21 +91,22 @@ bool boundaries() {
     bool ok = true;
     {
         TokenStorage input;
-        many(input, CAPACITY, CAPACITY);
-        ok &= check(parse(input, result, diagnostic) && result.symbols.count == CAPACITY &&
-                    result.program.variableCount == CAPACITY && result.program.statementCount == CAPACITY &&
-                    result.symbols.entries[CAPACITY - 1].name == "v99" && diagnostic.message.empty(), "100 переменных и 100 присваиваний");
+        many(input, MAX_VARIABLES, MAX_ASSIGNMENTS);
+        ok &= check(parse(input, result, diagnostic) && result.symbols.count == MAX_VARIABLES &&
+                    result.program.statementCount == MAX_ASSIGNMENTS &&
+                    result.symbols.entries[MAX_VARIABLES - 1].name == "v99" && diagnostic.message.empty(),
+                    "100 переменных и 100 присваиваний");
     }
     {
         TokenStorage input;
-        many(input, CAPACITY + 1, 0);
+        many(input, MAX_VARIABLES + 1, 0);
         ok &= check(!parse(input, result, diagnostic) && empty(result) &&
                     diagnostic.line == 102 && diagnostic.column == 5 &&
                     diagnostic.message == "превышен лимит объявленных переменных: 100", "101-я переменная и сброс результата");
     }
     {
         TokenStorage input;
-        many(input, 1, CAPACITY + 1);
+        many(input, 1, MAX_ASSIGNMENTS + 1);
         ok &= check(!parse(input, result, diagnostic) && empty(result) &&
                     diagnostic.line == 104 && diagnostic.column == 3 &&
                     diagnostic.message == "превышен лимит присваиваний: 100", "101-е присваивание");
@@ -115,24 +116,23 @@ bool boundaries() {
         many(input, 0, 0);
         ok &= check(parse(input, result, diagnostic) && empty(result) && diagnostic.message.empty(), "пустой блок без var и сброс диагностики");
     }
-    {
-        TokenStorage input;
-        many(input, 1, 0, TT::BOOLEAN_TYPE);
-        ok &= check(!parse(input, result, diagnostic) && empty(result) &&
-                    diagnostic.message == "ожидалось 'integer', получено 'boolean'", "тип за пределами ЛР № 1");
-    }
     for (const char* value : {"00032767", "32768", "9999999999999999999999", "12x", ""}) {
         TokenStorage input;
         header(input);
-        input.add({TT::BEGIN_KW, "begin", 2, 1});
-        assignment(input, 3, "X", TT::DECIMAL_INTEGER, value, false);
-        footer(input, 4);
+        input.add({TT::VAR, "var", 2, 1});
+        input.add({TT::IDENTIFIER, "x", 2, 5});
+        input.add({TT::COLON, ":", 2, 6});
+        input.add({TT::INTEGER_TYPE, "integer", 2, 8});
+        input.add({TT::SEMICOLON, ";", 2, 15});
+        input.add({TT::BEGIN_KW, "begin", 3, 1});
+        assignment(input, 4, "X", TT::DECIMAL_INTEGER, value, false);
+        footer(input, 5);
         const bool parsed = parse(input, result, diagnostic);
         if (value[0] == '0') {
-            ok &= check(parsed && result.program.statements[0].expression.number == 32767 &&
-                        result.program.statements[0].target == "x", "граница литерала; имена не разрешаются в ЛР № 1");
+            ok &= check(parsed && result.program.expressions[0].value == 32767 &&
+                        result.program.statements[0].target == 0, "граница литерала и регистр имени");
         } else {
-            ok &= check(!parsed && empty(result) && diagnostic.line == 3 && diagnostic.column == 8, "некорректный литерал");
+            ok &= check(!parsed && empty(result) && diagnostic.line == 4 && diagnostic.column == 8, "некорректный литерал");
         }
     }
     for (const bool eof : {false, true}) {
@@ -149,18 +149,7 @@ bool boundaries() {
         ok &= check(!parse(input, result, diagnostic) && empty(result) &&
                     diagnostic.line == 1 && diagnostic.column == 1, "пустое хранилище");
     }
-    {
-        TokenStorage input;
-        header(input);
-        input.add({TT::BEGIN_KW, "begin", 2, 1});
-        assignment(input, 3, "x", TT::DECIMAL_INTEGER, "1", false);
-        input.add({TT::PLUS, "+", 3, 10});
-        input.add({TT::DECIMAL_INTEGER, "2", 3, 12});
-        footer(input, 4);
-        ok &= check(!parse(input, result, diagnostic) && empty(result) &&
-                    diagnostic.line == 3 && diagnostic.column == 10, "арифметика за пределами ЛР № 1");
-    }
-    // Пример передачи AST из PLAN: x := 7; y := x; x := 25.
+
     {
         TokenStorage input;
         header(input);
@@ -177,17 +166,17 @@ bool boundaries() {
         assignment(input, 6, "x", TT::DECIMAL_INTEGER, "25", false);
         footer(input, 7);
         const Program& ast = result.program;
-        ok &= check(parse(input, result, diagnostic) && ast.variableCount == 2 && ast.variables[0] == "x" &&
-                    ast.variables[1] == "y" && ast.statementCount == 3 && ast.statements[0].target == "x" &&
-                    ast.statements[0].expression.kind == NUMBER && ast.statements[0].expression.number == 7 &&
-                    ast.statements[1].target == "y" && ast.statements[1].expression.kind == VARIABLE &&
-                    ast.statements[1].expression.name == "x" && ast.statements[2].target == "x" &&
-                    ast.statements[2].expression.kind == NUMBER && ast.statements[2].expression.number == 25,
-                    "порядок и значения узлов для генератора (без запуска ASM)");
+        ok &= check(parse(input, result, diagnostic) && result.symbols.count == 2 &&
+                    result.symbols.entries[0].name == "x" && result.symbols.entries[1].name == "y" &&
+                    ast.statementCount == 3 && ast.statements[0].target == 0 &&
+                    ast.expressions[ast.statements[0].expression].value == 7 && ast.statements[1].target == 1 &&
+                    ast.expressions[ast.statements[1].expression].kind == ExpressionKind::Variable &&
+                    ast.expressions[ast.statements[1].expression].symbol == 0 && ast.statements[2].target == 0 &&
+                    ast.expressions[ast.statements[2].expression].value == 25, "порядок присваиваний и ссылки на символы");
     }
     return ok;
 }
-} // namespace
+}
 
 int main(int argc, char* argv[]) {
     if (argc != 2) return 1;

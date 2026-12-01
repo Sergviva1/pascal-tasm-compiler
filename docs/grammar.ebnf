@@ -1,7 +1,4 @@
-(* Вариант № 10. Предложение на согласование. *)
-(* Стартовое правило полного диалекта — program, подмножества ЛР № 1 — lab1_program. *)
-(* Кавычки обозначают лексемы; IDENTIFIER, DECIMAL_INTEGER и END_OF_FILE — *)
-(* категории токенов из shared/Token.h. HEX_INTEGER — предлагаемая категория ЛР № 2. *)
+(* Вариант № 10: program — полный диалект, lab1_program и lab2_program — подмножества. *)
 
 program = "program", IDENTIFIER, ";", declarations, block, ".", END_OF_FILE ;
 declarations = [ const_section ], [ var_section ], { procedure_decl } ;
@@ -19,7 +16,6 @@ formal_params = formal_group, { ";", formal_group } ;
 formal_group = names, ":", type_ref ;
 
 block = "begin", [ statement, { ";", statement }, [ ";" ] ], "end" ;
-(* Раздельные правила исключают неоднозначность: else относится к ближайшему if. *)
 statement = closed_statement | open_statement ;
 closed_statement = simple_statement
                  | "if", expression, "then", closed_statement, "else", closed_statement ;
@@ -45,10 +41,23 @@ primary = integer_literal | boolean_literal | designator | "@", IDENTIFIER
 integer_literal = DECIMAL_INTEGER | HEX_INTEGER ;
 boolean_literal = "true" | "false" ;
 
-(* Реализуемое подмножество ЛР № 1. *)
 lab1_program = "program", IDENTIFIER, ";", [ lab1_var_section ],
                lab1_block, ".", END_OF_FILE ;
 lab1_var_section = "var", lab1_var_decl, { lab1_var_decl } ;
 lab1_var_decl = names, ":", "integer", ";" ;
 lab1_block = "begin", [ lab1_assignment, { ";", lab1_assignment }, [ ";" ] ], "end" ;
 lab1_assignment = IDENTIFIER, ":=", ( DECIMAL_INTEGER | IDENTIFIER ) ;
+
+lab2_program = "program", IDENTIFIER, ";", [ lab2_var_section ],
+               lab2_block, ".", END_OF_FILE ;
+lab2_var_section = "var", lab2_var_decl, { lab2_var_decl } ;
+lab2_var_decl = names, ":", ( "integer" | "boolean" ), ";" ;
+lab2_block = "begin", [ lab2_assignment, { ";", lab2_assignment }, [ ";" ] ], "end" ;
+lab2_assignment = IDENTIFIER, ":=", lab2_expression ;
+lab2_expression = lab2_conjunction, { "or", lab2_conjunction } ;
+lab2_conjunction = lab2_negation, { "and", lab2_negation } ;
+lab2_negation = "not", lab2_negation | lab2_sum ;
+lab2_sum = lab2_product, { ( "+" | "-" ), lab2_product } ;
+lab2_product = lab2_unary, { ( "*" | "div" ), lab2_unary } ;
+lab2_unary = ( "+" | "-" ), lab2_unary | lab2_primary ;
+lab2_primary = integer_literal | boolean_literal | IDENTIFIER | "(", lab2_expression, ")" ;
