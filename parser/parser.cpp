@@ -3,8 +3,8 @@
 #include <utility>
 
 namespace pascal::parser {
-namespace {
-using TT = TokenType;
+
+namespace { // Внутренние детали, доступные только в этом .cpp.
 
 std::string normalize(std::string name) {
     for (char& c : name) {
@@ -16,146 +16,155 @@ std::string normalize(std::string name) {
 }
 
 class Parser {
-public:
-    Parser(const TokenStorage& tokens, Result& result, Diagnostic& diagnostic)
-        : tokens_(tokens), result_(result), diagnostic_(diagnostic) {}
-
-    bool program() {
-        if (!expect(TT::PROGRAM, "'program'") || !expect(TT::IDENTIFIER, "имя программы") ||
-            !expect(TT::SEMICOLON, "';'")) {
-            return false;
-        }
-        if (accept(TT::VAR)) {
-            do {
-                if (!declaration()) return false;
-            } while (at(TT::IDENTIFIER));
-        }
-        if (!block() || !expect(TT::DOT, "'.'") || !expect(TT::END_OF_FILE, "конец ввода")) {
-            return false;
-        }
-        if (const Token* extra = current()) {
-            return fail(*extra, "лишний токен после конца ввода: '" + extra->lexeme + "'");
-        }
-        return true;
-    }
-
 private:
-    const TokenStorage& tokens_;
-    Result& result_;
-    Diagnostic& diagnostic_;
-    std::size_t index_ = 0;
+    const TokenStorage& tokens;
+    Result& result;
+    Diagnostic& diagnostic;
+    std::size_t position = 0;
 
-    const Token* current() const {
-        return index_ < tokens_.size() ? &tokens_[index_] : nullptr;
+    const Token* currentToken() const {
+        if (position >= tokens.size()) return nullptr;
+        return &tokens[position];
     }
 
-    bool at(TT type) const {
-        const Token* token = current();
-        return token && token->type == type;
+    bool isCurrentToken(TokenType type) const {
+        const Token* token = currentToken();
+        return token != nullptr && token->type == type;
     }
 
-    bool accept(TT type) {
-        if (!at(type)) return false;
-        ++index_;
+    bool readRequiredToken(TokenType type, const char* description) {
+        if (!isCurrentToken(type)) {
+            reportUnexpectedToken(description);
+            return false;
+        }
+        ++position;
         return true;
     }
 
-    bool fail(const Token& token, std::string message) {
-        diagnostic_ = {token.line, token.column, std::move(message)};
-        return false;
+    void reportError(const Token& token, std::string message) {
+        diagnostic = {token.line, token.column, std::move(message)};
     }
 
-    bool expected(const char* description) {
+    void reportUnexpectedToken(const char* description) {
         const std::string prefix = std::string("ожидалось ") + description;
-        if (const Token* token = current()) {
-            if (token->type == TT::END_OF_FILE) {
-                return fail(*token, prefix + ", получен конец ввода");
+        const Token* token = currentToken();
+        if (token != nullptr) {
+            if (token->type == TokenType::END_OF_FILE) {
+                reportError(*token, prefix + ", получен конец ввода");
+            } else {
+                reportError(*token, prefix + ", получено '" + token->lexeme + "'");
             }
-            return fail(*token, prefix + ", получено '" + token->lexeme + "'");
+            return;
         }
-        const std::string message = prefix + ", поток токенов исчерпан без END_OF_FILE";
-        if (index_ > 0) return fail(tokens_[index_ - 1], message);
-        diagnostic_ = {1, 1, message};
-        return false;
-    }
 
-    bool expect(TT type, const char* description) {
-        return accept(type) || expected(description);
+        const std::string message = prefix + ", поток токенов исчерпан без END_OF_FILE";
+        if (position > 0) {
+            reportError(tokens[position - 1], message);
+        } else {
+            diagnostic = {1, 1, message};
+        }
     }
 
     bool addSymbol(const Token& token) {
         std::string name = normalize(token.lexeme);
-        SymbolTable& table = result_.symbols;
+        SymbolTable& table = result.symbols;
         for (int i = 0; i < table.count; ++i) {
             const Symbol& previous = table.entries[i];
             if (previous.name == name) {
-                return fail(token, "повторное объявление '" + token.lexeme +
+                reportError(token, "повторное объявление '" + token.lexeme +
                                    "' (первое объявление: " + std::to_string(previous.line) + ":" +
                                    std::to_string(previous.column) + ")");
+                return false;
             }
         }
-        Program& ast = result_.program;
+        Program& ast = result.program;
         if (table.count >= CAPACITY || ast.variableCount >= CAPACITY) {
-            return fail(token, "превышен лимит объявленных переменных: " + std::to_string(CAPACITY));
-        }
-        ast.variables[ast.variableCount++] = name;
-        table.entries[table.count++] = {std::move(name), token.line, token.column};
-        return true;
-    }
-
-    bool declaration() {
-        do {
-            const Token* name = current();
-            if (!expect(TT::IDENTIFIER, "имя переменной") || !addSymbol(*name)) return false;
-        } while (accept(TT::COMMA));
-        return expect(TT::COLON, "':'") && expect(TT::INTEGER_TYPE, "'integer'") &&
-               expect(TT::SEMICOLON, "';'");
-    }
-
-    bool block() {
-        if (!expect(TT::BEGIN_KW, "'begin'")) return false;
-        if (!at(TT::END_KW)) {
-            do {
-                if (!assignment()) return false;
-            } while (accept(TT::SEMICOLON) && !at(TT::END_KW));
-        }
-        return expect(TT::END_KW, "'end'");
-    }
-
-    bool assignment() {
-        const Token* target = current();
-        if (!expect(TT::IDENTIFIER, "имя получателя присваивания") || !expect(TT::ASSIGN, "':='")) {
+            reportError(token, "превышен лимит объявленных переменных: " + std::to_string(CAPACITY));
             return false;
         }
-        Assignment node;
-        node.target = normalize(target->lexeme);
-        if (!value(node.expression)) return false;
-        Program& ast = result_.program;
-        if (ast.statementCount >= CAPACITY) {
-            return fail(*target, "превышен лимит присваиваний: " + std::to_string(CAPACITY));
-        }
-        ast.statements[ast.statementCount++] = std::move(node);
+        ast.variables[ast.variableCount] = name;
+        ++ast.variableCount;
+        table.entries[table.count] = {std::move(name), token.line, token.column};
+        ++table.count;
         return true;
     }
 
-    bool value(Expression& node) {
-        const Token* token = current();
-        if (accept(TT::IDENTIFIER)) {
+    bool readDeclaration() {
+        while (true) {
+            const Token* name = currentToken();
+            if (!readRequiredToken(TokenType::IDENTIFIER, "имя переменной")) return false;
+            if (!addSymbol(*name)) return false;
+
+            if (!isCurrentToken(TokenType::COMMA)) break;
+            ++position;
+        }
+
+        if (!readRequiredToken(TokenType::COLON, "':'")) return false;
+        if (!readRequiredToken(TokenType::INTEGER_TYPE, "'integer'")) return false;
+        if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
+        return true;
+    }
+
+    bool readBlock() {
+        if (!readRequiredToken(TokenType::BEGIN_KW, "'begin'")) return false;
+
+        while (!isCurrentToken(TokenType::END_KW)) {
+            if (!readAssignment()) return false;
+
+            if (!isCurrentToken(TokenType::SEMICOLON)) break;
+            ++position;
+        }
+
+        return readRequiredToken(TokenType::END_KW, "'end'");
+    }
+
+    bool readAssignment() {
+        const Token* target = currentToken();
+        if (!readRequiredToken(TokenType::IDENTIFIER, "имя получателя присваивания")) return false;
+        if (!readRequiredToken(TokenType::ASSIGN, "':='")) return false;
+
+        Assignment node;
+        node.target = normalize(target->lexeme);
+        if (!readValue(node.expression)) return false;
+
+        Program& ast = result.program;
+        if (ast.statementCount >= CAPACITY) {
+            reportError(*target, "превышен лимит присваиваний: " + std::to_string(CAPACITY));
+            return false;
+        }
+        ast.statements[ast.statementCount] = std::move(node);
+        ++ast.statementCount;
+        return true;
+    }
+
+    bool readValue(Expression& node) {
+        const Token* token = currentToken();
+        if (isCurrentToken(TokenType::IDENTIFIER)) {
             node.kind = VARIABLE;
             node.name = normalize(token->lexeme);
+            ++position;
             return true;
         }
-        if (!accept(TT::DECIMAL_INTEGER)) return expected("десятичное число или имя переменной");
+        if (!readRequiredToken(TokenType::DECIMAL_INTEGER, "десятичное число или имя переменной")) {
+            return false;
+        }
+
         constexpr int maxInteger = 32767;
         int number = 0;
-        if (token->lexeme.empty()) return fail(*token, "пустой десятичный литерал");
+        if (token->lexeme.empty()) {
+            reportError(*token, "пустой десятичный литерал");
+            return false;
+        }
         for (char c : token->lexeme) {
             if (c < '0' || c > '9') {
-                return fail(*token, "некорректный десятичный литерал '" + token->lexeme + "'");
+                reportError(*token, "некорректный десятичный литерал '" + token->lexeme + "'");
+                return false;
             }
             const int digit = c - '0';
+            // Проверяем предел до того, как допишем очередную цифру.
             if (number > (maxInteger - digit) / 10) {
-                return fail(*token, "десятичный литерал вне диапазона 0…32767: '" + token->lexeme + "'");
+                reportError(*token, "десятичный литерал вне диапазона 0…32767: '" + token->lexeme + "'");
+                return false;
             }
             number = number * 10 + digit;
         }
@@ -163,14 +172,45 @@ private:
         node.number = number;
         return true;
     }
+
+public:
+    Parser(const TokenStorage& inputTokens, Result& outputResult, Diagnostic& outputDiagnostic)
+        : tokens(inputTokens), result(outputResult), diagnostic(outputDiagnostic) {}
+
+    bool readProgram() {
+        if (!readRequiredToken(TokenType::PROGRAM, "'program'")) return false;
+        if (!readRequiredToken(TokenType::IDENTIFIER, "имя программы")) return false;
+        if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
+
+        if (isCurrentToken(TokenType::VAR)) {
+            ++position;
+            if (!readDeclaration()) return false;
+            while (isCurrentToken(TokenType::IDENTIFIER)) {
+                if (!readDeclaration()) return false;
+            }
+        }
+
+        if (!readBlock()) return false;
+        if (!readRequiredToken(TokenType::DOT, "'.'")) return false;
+        if (!readRequiredToken(TokenType::END_OF_FILE, "конец ввода")) return false;
+
+        const Token* extra = currentToken();
+        if (extra != nullptr) {
+            reportError(*extra, "лишний токен после конца ввода: '" + extra->lexeme + "'");
+            return false;
+        }
+        return true;
+    }
 };
-} // namespace
+
+} // анонимный namespace
 
 bool parse(const TokenStorage& tokens, Result& result, Diagnostic& diagnostic) {
     result = Result{};
     diagnostic = Diagnostic{};
     Result candidate;
-    if (!Parser(tokens, candidate, diagnostic).program()) return false;
+    Parser parser(tokens, candidate, diagnostic);
+    if (!parser.readProgram()) return false;
     result = std::move(candidate);
     return true;
 }
