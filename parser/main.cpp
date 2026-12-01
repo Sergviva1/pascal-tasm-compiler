@@ -24,7 +24,6 @@ int main(int argc, char* argv[]) {
         std::cerr << "Не удалось прочитать файл: " << argv[1] << '\n';
         return 1;
     }
-    // Лексер использует NUL как признак конца строки.
     if (const auto nul = text.find('\0'); nul != std::string::npos) {
         std::size_t line = 1;
         std::size_t column = 1;
