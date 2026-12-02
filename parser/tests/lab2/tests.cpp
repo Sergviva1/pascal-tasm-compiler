@@ -184,6 +184,12 @@ bool extraCases() {
     Diagnostic diagnostic;
     bool ok = literals(result, diagnostic);
     ok &= invalidAssignment(result, diagnostic, "y", {{TT::DECIMAL_INTEGER, "1", 8}}, 3, "имя 'y' не объявлено");
+    ok &= invalidAssignment(result, diagnostic, "TrUe", {{TT::IDENTIFIER, "false", 11}},
+                            3, "ожидалось имя получателя присваивания, получено 'TrUe'");
+    ok &= invalidAssignment(result, diagnostic, "x", {{TT::IDENTIFIER, "DiV", 8}},
+                            8, "ожидалось выражение, получено 'DiV'");
+    ok &= invalidAssignment(result, diagnostic, "x", {{TT::IDENTIFIER, "divisor", 8}},
+                            8, "имя 'divisor' не объявлено");
     ok &= invalidAssignment(result, diagnostic, "flag", {{TT::NOT, "not", 11}, {TT::IDENTIFIER, "x", 15}},
                             11, "операция 'not' требует операнда типа boolean");
     ok &= invalidAssignment(result, diagnostic, "x", {{TT::DECIMAL_INTEGER, "1", 8}, {TT::PLUS, "+", 10},

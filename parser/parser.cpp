@@ -7,21 +7,17 @@ namespace pascal::parser {
 namespace {
 
 char lowerAscii(char c) {
-    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    if (c >= 'A' && c <= 'Z') {
+        c = static_cast<char>(c - 'A' + 'a');
+    }
+    return c;
 }
 
 std::string normalize(std::string name) {
-    for (char& c : name) c = lowerAscii(c);
-    return name;
-}
-
-bool isWord(const Token* token, const char* word) {
-    if (token == nullptr || token->type != TokenType::IDENTIFIER) return false;
-    for (char c : token->lexeme) {
-        if (*word == '\0' || lowerAscii(c) != *word) return false;
-        ++word;
+    for (char& c : name) {
+        c = lowerAscii(c);
     }
-    return *word == '\0';
+    return name;
 }
 
 const char* typeName(ValueType type) {
@@ -59,8 +55,11 @@ private:
     bool isCurrentToken(TokenType type) const {
         const Token* token = currentToken();
         if (token == nullptr || token->type != type) return false;
-        return type != TokenType::IDENTIFIER ||
-               (!isWord(token, "div") && !isWord(token, "true") && !isWord(token, "false"));
+        if (type == TokenType::IDENTIFIER) {
+            const std::string name = normalize(token->lexeme);
+            if (name == "div" || name == "true" || name == "false") return false;
+        }
+        return true;
     }
 
     bool readRequiredToken(TokenType type, const char* description) {
@@ -125,12 +124,13 @@ private:
             reportError(token, "превышен лимит объявленных переменных: " + std::to_string(MAX_VARIABLES));
             return false;
         }
-        table.entries[table.count++] = {std::move(name), ValueType::Integer, token.line, token.column};
+        table.entries[table.count] = {std::move(name), ValueType::Integer, token.line, token.column};
+        ++table.count;
         return true;
     }
 
     bool readDeclaration() {
-        const int first = result.symbols.count;
+        const int firstName = result.symbols.count;
         while (true) {
             const Token* name = currentToken();
             if (!readRequiredToken(TokenType::IDENTIFIER, "имя переменной")) return false;
@@ -152,7 +152,9 @@ private:
         }
         ++position;
         if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
-        for (int i = first; i < result.symbols.count; ++i) result.symbols.entries[i].type = type;
+        for (int i = firstName; i < result.symbols.count; ++i) {
+            result.symbols.entries[i].type = type;
+        }
         return true;
     }
 
@@ -179,20 +181,22 @@ private:
             reportError(*target, "превышен лимит присваиваний: " + std::to_string(MAX_ASSIGNMENTS));
             return false;
         }
-        const int symbol = resolveSymbol(*target);
-        if (symbol < 0) return false;
-        const Token* start = currentToken();
-        const int expression = readExpression(0);
-        if (expression == NO_EXPRESSION) return false;
+        const int targetIndex = resolveSymbol(*target);
+        if (targetIndex < 0) return false;
 
-        const ValueType targetType = result.symbols.entries[symbol].type;
-        const ValueType expressionType = ast.expressions[expression].type;
+        const Token* expressionStart = currentToken();
+        const int expressionIndex = readExpression(0);
+        if (expressionIndex == NO_EXPRESSION) return false;
+
+        const ValueType targetType = result.symbols.entries[targetIndex].type;
+        const ValueType expressionType = ast.expressions[expressionIndex].type;
         if (targetType != expressionType) {
-            reportError(*start, std::string("нельзя присвоить ") + typeName(expressionType) +
-                                " переменной типа " + typeName(targetType));
+            reportError(*expressionStart, std::string("нельзя присвоить ") + typeName(expressionType) +
+                                          " переменной типа " + typeName(targetType));
             return false;
         }
-        ast.statements[ast.statementCount++] = {symbol, expression};
+        ast.statements[ast.statementCount] = {targetIndex, expressionIndex};
+        ++ast.statementCount;
         return true;
     }
 
@@ -210,17 +214,25 @@ private:
 
     int addOperation(const Token& token, Operation operation, int left, int right = NO_EXPRESSION) {
         if (left == NO_EXPRESSION) return NO_EXPRESSION;
-        const ValueType type = operation == Operation::Not || operation == Operation::And ||
-                               operation == Operation::Or ? ValueType::Boolean : ValueType::Integer;
+
+        ValueType operandType = ValueType::Integer;
+        if (operation == Operation::Not || operation == Operation::And || operation == Operation::Or) {
+            operandType = ValueType::Boolean;
+        }
+
+        const bool hasRightOperand = right != NO_EXPRESSION;
         const Expression* expressions = result.program.expressions;
-        if (expressions[left].type != type || (right != NO_EXPRESSION && expressions[right].type != type)) {
-            const char* operands = right == NO_EXPRESSION ? "операнда" : "операндов";
-            reportError(token, "операция '" + token.lexeme + "' требует " + operands + " типа " + typeName(type));
+        const bool leftMatches = expressions[left].type == operandType;
+        const bool rightMatches = !hasRightOperand || expressions[right].type == operandType;
+        if (!leftMatches || !rightMatches) {
+            const char* operands = hasRightOperand ? "операндов" : "операнда";
+            reportError(token, "операция '" + token.lexeme + "' требует " + operands + " типа " + typeName(operandType));
             return NO_EXPRESSION;
         }
+
         Expression node;
-        node.kind = right == NO_EXPRESSION ? ExpressionKind::Unary : ExpressionKind::Binary;
-        node.type = type;
+        node.kind = hasRightOperand ? ExpressionKind::Binary : ExpressionKind::Unary;
+        node.type = operandType;
         node.operation = operation;
         node.left = left;
         node.right = right;
@@ -236,7 +248,8 @@ private:
     int readExpression(int depth) {
         int left = readConjunction(depth);
         while (left != NO_EXPRESSION && isCurrentToken(TokenType::OR)) {
-            const Token& token = tokens[position++];
+            const Token& token = tokens[position];
+            ++position;
             const int right = readConjunction(depth);
             if (right == NO_EXPRESSION) return NO_EXPRESSION;
             left = addOperation(token, Operation::Or, left, right);
@@ -247,7 +260,8 @@ private:
     int readConjunction(int depth) {
         int left = readNegation(depth);
         while (left != NO_EXPRESSION && isCurrentToken(TokenType::AND)) {
-            const Token& token = tokens[position++];
+            const Token& token = tokens[position];
+            ++position;
             const int right = readNegation(depth);
             if (right == NO_EXPRESSION) return NO_EXPRESSION;
             left = addOperation(token, Operation::And, left, right);
@@ -257,24 +271,25 @@ private:
 
     int readNegation(int depth) {
         if (!isCurrentToken(TokenType::NOT)) return readSum(depth);
-        const Token& token = tokens[position++];
+        const Token& token = tokens[position];
         if (!checkNesting(token, depth)) return NO_EXPRESSION;
-        return addOperation(token, Operation::Not, readNegation(depth + 1));
+        ++position;
+        const int operand = readNegation(depth + 1);
+        return addOperation(token, Operation::Not, operand);
     }
 
     int readSum(int depth) {
-        // Каждая сторона суммы — уже разобранное произведение.
         int left = readProduct(depth);
         while (left != NO_EXPRESSION) {
-            Operation operation;
-            if (isCurrentToken(TokenType::PLUS)) operation = Operation::Add;
-            else if (isCurrentToken(TokenType::MINUS)) operation = Operation::Subtract;
-            else break;
+            const Token* token = currentToken();
+            if (token == nullptr) break;
+            if (token->type != TokenType::PLUS && token->type != TokenType::MINUS) break;
 
-            const Token& token = tokens[position++];
+            const Operation operation = token->type == TokenType::PLUS ? Operation::Add : Operation::Subtract;
+            ++position;
             const int right = readProduct(depth);
             if (right == NO_EXPRESSION) return NO_EXPRESSION;
-            left = addOperation(token, operation, left, right);
+            left = addOperation(*token, operation, left, right);
         }
         return left;
     }
@@ -282,28 +297,37 @@ private:
     int readProduct(int depth) {
         int left = readUnary(depth);
         while (left != NO_EXPRESSION) {
-            Operation operation;
-            if (isCurrentToken(TokenType::STAR)) operation = Operation::Multiply;
-            else if (isWord(currentToken(), "div")) operation = Operation::Divide;
-            else break;
+            const Token* token = currentToken();
+            if (token == nullptr) break;
 
-            const Token& token = tokens[position++];
+            Operation operation;
+            if (token->type == TokenType::STAR) {
+                operation = Operation::Multiply;
+            } else if (token->type == TokenType::IDENTIFIER && normalize(token->lexeme) == "div") {
+                operation = Operation::Divide;
+            } else {
+                break;
+            }
+
+            ++position;
             const int right = readUnary(depth);
             if (right == NO_EXPRESSION) return NO_EXPRESSION;
-            left = addOperation(token, operation, left, right);
+            left = addOperation(*token, operation, left, right);
         }
         return left;
     }
 
     int readUnary(int depth) {
         if (!isCurrentToken(TokenType::PLUS) && !isCurrentToken(TokenType::MINUS)) return readPrimary(depth);
-        const Token& token = tokens[position++];
+        const Token& token = tokens[position];
         if (!checkNesting(token, depth)) return NO_EXPRESSION;
+        ++position;
         if (token.type == TokenType::MINUS && isCurrentToken(TokenType::DECIMAL_INTEGER)) {
             return readInteger(&token);
         }
         const Operation operation = token.type == TokenType::PLUS ? Operation::Positive : Operation::Negative;
-        return addOperation(token, operation, readUnary(depth + 1));
+        const int operand = readUnary(depth + 1);
+        return addOperation(token, operation, operand);
     }
 
     int readPrimary(int depth) {
@@ -312,44 +336,49 @@ private:
             if (!checkNesting(*token, depth)) return NO_EXPRESSION;
             ++position;
             const int expression = readExpression(depth + 1);
-            if (expression == NO_EXPRESSION || !readRequiredToken(TokenType::RIGHT_PAREN, "')'")) {
-                return NO_EXPRESSION;
-            }
+            if (expression == NO_EXPRESSION) return NO_EXPRESSION;
+            if (!readRequiredToken(TokenType::RIGHT_PAREN, "')'")) return NO_EXPRESSION;
             return expression;
         }
         if (isCurrentToken(TokenType::DECIMAL_INTEGER)) return readInteger();
 
+        if (token == nullptr || token->type != TokenType::IDENTIFIER) {
+            reportUnexpectedToken("выражение");
+            return NO_EXPRESSION;
+        }
+
+        const std::string name = normalize(token->lexeme);
         Expression node;
-        const bool isTrue = isWord(token, "true");
-        if (isTrue || isWord(token, "false")) {
+        if (name == "true" || name == "false") {
             node.kind = ExpressionKind::BooleanLiteral;
             node.type = ValueType::Boolean;
-            node.value = isTrue;
-        } else if (isCurrentToken(TokenType::IDENTIFIER)) {
+            node.value = name == "true";
+        } else if (name == "div") {
+            reportUnexpectedToken("выражение");
+            return NO_EXPRESSION;
+        } else {
             node.kind = ExpressionKind::Variable;
             node.symbol = resolveSymbol(*token);
             if (node.symbol < 0) return NO_EXPRESSION;
             node.type = result.symbols.entries[node.symbol].type;
-        } else {
-            reportUnexpectedToken("выражение");
-            return NO_EXPRESSION;
         }
         ++position;
         return addExpression(*token, node);
     }
 
     int readInteger(const Token* minus = nullptr) {
-        const Token& token = tokens[position++];
-        const bool hex = !token.lexeme.empty() && token.lexeme.front() == '$';
-        const int base = hex ? 16 : 10;
+        const Token& token = tokens[position];
+        ++position;
+        const bool isHex = !token.lexeme.empty() && token.lexeme.front() == '$';
+        const int base = isHex ? 16 : 10;
         const int limit = minus == nullptr ? 32767 : 32768;
-        int number = 0;
-        std::size_t i = hex ? 1 : 0;
-        if (i == token.lexeme.size()) {
+        const std::size_t firstDigit = isHex ? 1 : 0;
+        if (firstDigit == token.lexeme.size()) {
             reportError(token, "пустой целочисленный литерал");
             return NO_EXPRESSION;
         }
-        for (; i < token.lexeme.size(); ++i) {
+        int number = 0;
+        for (std::size_t i = firstDigit; i < token.lexeme.size(); ++i) {
             const char c = lowerAscii(token.lexeme[i]);
             int digit = -1;
             if (c >= '0' && c <= '9') digit = c - '0';
@@ -430,11 +459,11 @@ void printExpression(std::ostream& out, const Result& result, int index, int ind
 bool parse(const TokenStorage& tokens, Result& result, Diagnostic& diagnostic) {
     result = Result{};
     diagnostic = Diagnostic{};
-    Result candidate;
-    Parser parser(tokens, candidate, diagnostic);
-    if (!parser.readProgram()) return false;
-    result = std::move(candidate);
-    return true;
+    Parser parser(tokens, result, diagnostic);
+    if (parser.readProgram()) return true;
+
+    result = Result{};
+    return false;
 }
 
 void printResult(std::ostream& out, const Result& result) {

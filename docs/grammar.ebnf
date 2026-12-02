@@ -1,10 +1,11 @@
-(* Вариант № 10: program — полный диалект, lab1_program и lab2_program — подмножества. *)
+(* Грамматика компилятора, вариант № 10. Начальное правило — program.
+   Текущая поддержка конструкций описана в language.md. *)
 
 program = "program", IDENTIFIER, ";", declarations, block, ".", END_OF_FILE ;
 declarations = [ const_section ], [ var_section ], { procedure_decl } ;
 const_section = "const", const_decl, { const_decl } ;
 const_decl = IDENTIFIER, "=", const_value, ";" ;
-const_value = [ "+" | "-" ], integer_literal | boolean_literal ;
+const_value = ( [ "+" | "-" ], integer_literal ) | boolean_literal ;
 var_section = "var", var_decl, { var_decl } ;
 var_decl = names, ":", type_ref, ";" ;
 names = IDENTIFIER, { ",", IDENTIFIER } ;
@@ -40,24 +41,3 @@ primary = integer_literal | boolean_literal | designator | "@", IDENTIFIER
         | "(", expression, ")" ;
 integer_literal = DECIMAL_INTEGER | HEX_INTEGER ;
 boolean_literal = "true" | "false" ;
-
-lab1_program = "program", IDENTIFIER, ";", [ lab1_var_section ],
-               lab1_block, ".", END_OF_FILE ;
-lab1_var_section = "var", lab1_var_decl, { lab1_var_decl } ;
-lab1_var_decl = names, ":", "integer", ";" ;
-lab1_block = "begin", [ lab1_assignment, { ";", lab1_assignment }, [ ";" ] ], "end" ;
-lab1_assignment = IDENTIFIER, ":=", ( DECIMAL_INTEGER | IDENTIFIER ) ;
-
-lab2_program = "program", IDENTIFIER, ";", [ lab2_var_section ],
-               lab2_block, ".", END_OF_FILE ;
-lab2_var_section = "var", lab2_var_decl, { lab2_var_decl } ;
-lab2_var_decl = names, ":", ( "integer" | "boolean" ), ";" ;
-lab2_block = "begin", [ lab2_assignment, { ";", lab2_assignment }, [ ";" ] ], "end" ;
-lab2_assignment = IDENTIFIER, ":=", lab2_expression ;
-lab2_expression = lab2_conjunction, { "or", lab2_conjunction } ;
-lab2_conjunction = lab2_negation, { "and", lab2_negation } ;
-lab2_negation = "not", lab2_negation | lab2_sum ;
-lab2_sum = lab2_product, { ( "+" | "-" ), lab2_product } ;
-lab2_product = lab2_unary, { ( "*" | "div" ), lab2_unary } ;
-lab2_unary = ( "+" | "-" ), lab2_unary | lab2_primary ;
-lab2_primary = integer_literal | boolean_literal | IDENTIFIER | "(", lab2_expression, ")" ;
