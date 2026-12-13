@@ -1,0 +1,17 @@
+Program
+  ConstDeclaration: min : integer = -32768
+  VarDeclaration: x : integer
+  Block
+    If
+      Condition
+        Binary: < : boolean
+          Constant: min
+          IntegerLiteral: 32767
+      Then
+        Assignment
+          Target: x
+          IntegerLiteral: 255
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+min | константа | integer | глобальная | 2:7
+x | переменная | integer | глобальная | 3:5

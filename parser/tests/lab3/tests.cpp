@@ -127,8 +127,42 @@ bool rejects(const Item (&items)[N], int column, const char* error) {
     return false;
 }
 
+bool hexCase(bool showResult) {
+    TokenStorage input;
+    header(input, "HexT1");
+    line(input, 2, {{T::CONST, "const", 1}, {T::IDENTIFIER, "Min", 7}, {T::EQUAL, "=", 11},
+                    {T::MINUS, "-", 13}, {T::DECIMAL_INTEGER, "$8000", 14}, {T::SEMICOLON, ";", 19}});
+    line(input, 3, {{T::VAR, "var", 1}, {T::IDENTIFIER, "x", 5}, {T::COLON, ":", 6},
+                    {T::INTEGER_TYPE, "integer", 8}, {T::SEMICOLON, ";", 15}});
+    line(input, 4, {{T::BEGIN_KW, "begin", 1}});
+    line(input, 5, {{T::IF, "if", 3}, {T::IDENTIFIER, "Min", 6}, {T::LESS, "<", 10},
+                    {T::DECIMAL_INTEGER, "$7fff", 12}, {T::THEN, "then", 18}});
+    line(input, 6, {{T::IDENTIFIER, "x", 5}, {T::ASSIGN, ":=", 7}, {T::DECIMAL_INTEGER, "$fF", 10}});
+    footer(input, 7);
+    Result result;
+    Diagnostic diagnostic;
+    if (!parse(input, result, diagnostic)) {
+        printDiagnostic(std::cerr, diagnostic);
+        return false;
+    }
+    if (showResult) printResult(std::cout, result);
+    const Program& ast = result.program;
+    const Statement& condition = ast.statements[0];
+    const Statement& assignment = ast.statements[1];
+    if (result.symbols.entries[0].value != -32768 || condition.kind != StatementKind::If ||
+        condition.first != 1 || condition.expression < 0 || assignment.expression < 0) return false;
+    const Expression& comparison = ast.expressions[condition.expression];
+    return comparison.operation == Operation::Less && comparison.right >= 0 &&
+           ast.expressions[comparison.right].value == 32767 && ast.expressions[assignment.expression].value == 255;
+}
+
 bool extra() {
-    bool ok = rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::IDENTIFIER,"true",10},
+    bool ok = hexCase(false);
+    ok &= rejects({{T::CONST, "const", 1}, {T::IDENTIFIER, "x", 7}, {T::EQUAL, "=", 9},
+                   {T::DECIMAL_INTEGER, "$8000", 11}}, 11, "вне диапазона");
+    ok &= rejects({{T::CONST, "const", 1}, {T::IDENTIFIER, "x", 7}, {T::EQUAL, "=", 9},
+                   {T::DECIMAL_INTEGER, "$1G", 11}}, 11, "некорректный целочисленный литерал");
+    ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::IDENTIFIER,"true",10},
                        {T::LESS,"<",15}, {T::DECIMAL_INTEGER,"5",17}}, 15, "операндов типа integer");
     ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::DECIMAL_INTEGER,"1",10}, {T::LESS,"<",12},
                    {T::DECIMAL_INTEGER,"2",14}, {T::LESS,"<",16}, {T::DECIMAL_INTEGER,"3",18}}, 16, "цепочки");
@@ -182,6 +216,7 @@ int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const std::string name = argv[1];
     if (name == "--extra") return extra() ? 0 : 1;
+    if (name == "--hex") return hexCase(true) ? 0 : 1;
     if (name.size() != 2 || name[0] != 'T' || name[1] < '1' || name[1] > '4') return 1;
     TokenStorage input;
     mandatoryCase(input, name[1] - '0');
