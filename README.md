@@ -5,7 +5,7 @@
 | Каталог | Назначение |
 |---|---|
 | `lexer/` | Лексер и утилита `lexer_cli`. |
-| `parser/` | [Парсер ЛР № 2](parser/README.md): AST, семантика выражений и таблица символов. |
+| `parser/` | [Парсер ЛР № 3](parser/README.md): типизированное AST, константы, сравнения и условные операторы. |
 | `codegen/` | Генератор ASM для AST v1 и пример `codegen_demo`. |
 | `shared/` | Общие типы обмена. |
 | `docs/` | [РБНФ](docs/grammar.ebnf), [диалект](docs/language.md) и [интерфейсы](docs/interfaces.md). |

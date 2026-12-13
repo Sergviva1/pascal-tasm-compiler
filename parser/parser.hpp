@@ -6,25 +6,34 @@
 
 namespace pascal::parser {
 
-inline constexpr int MAX_VARIABLES = 100;
-inline constexpr int MAX_ASSIGNMENTS = 100;
+inline constexpr int MAX_SYMBOLS = 100;
+inline constexpr int MAX_STATEMENTS = 100;
+inline constexpr int MAX_VARIABLES = MAX_SYMBOLS;
+inline constexpr int MAX_ASSIGNMENTS = MAX_STATEMENTS;
+inline constexpr int NO_STATEMENT = -1;
 inline constexpr int MAX_EXPRESSIONS = 1024;
 inline constexpr int MAX_EXPRESSION_NESTING = 128;
 inline constexpr int NO_EXPRESSION = -1;
 
 enum class ValueType { Integer, Boolean };
-enum class ExpressionKind { IntegerLiteral, BooleanLiteral, Variable, Unary, Binary };
-enum class Operation { None, Positive, Negative, Add, Subtract, Multiply, Divide, Not, And, Or };
+enum class ExpressionKind { IntegerLiteral, BooleanLiteral, Variable, Constant, Unary, Binary };
+enum class Operation {
+    None, Positive, Negative, Add, Subtract, Multiply, Divide, Not, And, Or,
+    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
+};
+enum class StatementKind { Assignment, Block, If };
 
 struct Symbol {
     std::string name;
     ValueType type = ValueType::Integer;
     int line = 0;
     int column = 0;
+    bool isConstant = false;
+    int value = 0;
 };
 
 struct SymbolTable {
-    Symbol entries[MAX_VARIABLES];
+    Symbol entries[MAX_SYMBOLS];
     int count = 0;
 };
 
@@ -38,15 +47,20 @@ struct Expression {
     int right = NO_EXPRESSION;
 };
 
-struct Assignment {
+struct Statement {
+    StatementKind kind = StatementKind::Assignment;
     int target = -1;
     int expression = NO_EXPRESSION;
+    int first = NO_STATEMENT;
+    int alternative = NO_STATEMENT;
+    int next = NO_STATEMENT;
 };
 
 struct Program {
     Expression expressions[MAX_EXPRESSIONS];
     int expressionCount = 0;
-    Assignment statements[MAX_ASSIGNMENTS];
+    Statement statements[MAX_STATEMENTS];
+    int first = NO_STATEMENT;
     int statementCount = 0;
 };
 

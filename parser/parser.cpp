@@ -35,6 +35,12 @@ const char* operationName(Operation operation) {
         case Operation::Not: return "not";
         case Operation::And: return "and";
         case Operation::Or: return "or";
+        case Operation::Equal: return "=";
+        case Operation::NotEqual: return "<>";
+        case Operation::Less: return "<";
+        case Operation::LessEqual: return "<=";
+        case Operation::Greater: return ">";
+        case Operation::GreaterEqual: return ">=";
         case Operation::None: return "";
     }
     return "";
@@ -46,6 +52,7 @@ private:
     Result& result;
     Diagnostic& diagnostic;
     std::size_t position = 0;
+    int assignmentCount = 0;
 
     const Token* currentToken() const {
         if (position >= tokens.size()) return nullptr;
@@ -120,13 +127,46 @@ private:
                                std::to_string(previous.column) + ")");
             return false;
         }
-        if (table.count >= MAX_VARIABLES) {
-            reportError(token, "превышен лимит объявленных переменных: " + std::to_string(MAX_VARIABLES));
+        if (table.count >= MAX_SYMBOLS) {
+            const char* limit = table.entries[0].isConstant ? "превышен лимит объявлений: "
+                                                           : "превышен лимит объявленных переменных: ";
+            reportError(token, limit + std::to_string(MAX_SYMBOLS));
             return false;
         }
         table.entries[table.count] = {std::move(name), ValueType::Integer, token.line, token.column};
         ++table.count;
         return true;
+    }
+
+    bool readConstant() {
+        const Token* name = currentToken();
+        if (!readRequiredToken(TokenType::IDENTIFIER, "имя константы")) return false;
+        if (!addSymbol(*name)) return false;
+        if (!readRequiredToken(TokenType::EQUAL, "'='")) return false;
+
+        Symbol& symbol = result.symbols.entries[result.symbols.count - 1];
+        symbol.isConstant = true;
+        const Token* token = currentToken();
+        if (token && token->type == TokenType::IDENTIFIER &&
+            (normalize(token->lexeme) == "true" || normalize(token->lexeme) == "false")) {
+            symbol.type = ValueType::Boolean;
+            symbol.value = normalize(token->lexeme) == "true";
+            ++position;
+        } else {
+            const Token* minus = nullptr;
+            if (isCurrentToken(TokenType::MINUS)) {
+                minus = token;
+                ++position;
+            } else if (isCurrentToken(TokenType::PLUS)) {
+                ++position;
+            }
+            const Token* literal = currentToken();
+            if (!readRequiredToken(TokenType::DECIMAL_INTEGER, "целочисленный литерал")) return false;
+            const int magnitude = integerMagnitude(*literal, minus);
+            if (magnitude < 0) return false;
+            symbol.value = minus ? -magnitude : magnitude;
+        }
+        return readRequiredToken(TokenType::SEMICOLON, "';'");
     }
 
     bool readDeclaration() {
@@ -158,31 +198,80 @@ private:
         return true;
     }
 
-    bool readBlock() {
+    bool readBlock(int& first) {
         if (!readRequiredToken(TokenType::BEGIN_KW, "'begin'")) return false;
-
+        int* link = &first;
         while (!isCurrentToken(TokenType::END_KW)) {
-            if (!readAssignment()) return false;
-
+            if (!readStatement(*link)) return false;
+            link = &result.program.statements[*link].next;
             if (!isCurrentToken(TokenType::SEMICOLON)) break;
+            const Token& separator = tokens[position];
             ++position;
+            if (isCurrentToken(TokenType::ELSE)) {
+                reportError(separator, "перед 'else' нельзя ставить ';'");
+                return false;
+            }
         }
-
         return readRequiredToken(TokenType::END_KW, "'end'");
     }
 
-    bool readAssignment() {
+    bool readStatement(int& index) {
+        Program& ast = result.program;
+        const Token* start = currentToken();
+        if (!start) {
+            reportUnexpectedToken("оператор");
+            return false;
+        }
+        if (ast.statementCount >= MAX_STATEMENTS) {
+            const char* limit = isCurrentToken(TokenType::IDENTIFIER) && assignmentCount == MAX_STATEMENTS
+                ? "превышен лимит присваиваний: " : "превышен лимит операторов: ";
+            reportError(*start, limit + std::to_string(MAX_STATEMENTS));
+            return false;
+        }
+        index = ast.statementCount;
+        ++ast.statementCount;
+        Statement& node = ast.statements[index];
+        if (isCurrentToken(TokenType::BEGIN_KW)) {
+            node.kind = StatementKind::Block;
+            return readBlock(node.first);
+        }
+        if (isCurrentToken(TokenType::IF)) return readIf(node);
+        ++assignmentCount;
+        return readAssignment(node);
+    }
+
+    bool readIf(Statement& node) {
+        node.kind = StatementKind::If;
+        ++position;
+        const Token* start = currentToken();
+        node.expression = readExpression(0);
+        if (node.expression == NO_EXPRESSION) return false;
+        const ValueType type = result.program.expressions[node.expression].type;
+        if (type != ValueType::Boolean) {
+            reportError(*start, std::string("условие if должно иметь тип boolean, получен ") + typeName(type));
+            return false;
+        }
+        if (!readRequiredToken(TokenType::THEN, "'then'")) return false;
+        if (!readStatement(node.first)) return false;
+        if (isCurrentToken(TokenType::ELSE)) {
+            ++position;
+            return readStatement(node.alternative);
+        }
+        return true;
+    }
+
+    bool readAssignment(Statement& node) {
         const Token* target = currentToken();
         if (!readRequiredToken(TokenType::IDENTIFIER, "имя получателя присваивания")) return false;
         if (!readRequiredToken(TokenType::ASSIGN, "':='")) return false;
 
         Program& ast = result.program;
-        if (ast.statementCount >= MAX_ASSIGNMENTS) {
-            reportError(*target, "превышен лимит присваиваний: " + std::to_string(MAX_ASSIGNMENTS));
-            return false;
-        }
         const int targetIndex = resolveSymbol(*target);
         if (targetIndex < 0) return false;
+        if (result.symbols.entries[targetIndex].isConstant) {
+            reportError(*target, "нельзя присваивать значение константе '" + target->lexeme + "'");
+            return false;
+        }
 
         const Token* expressionStart = currentToken();
         const int expressionIndex = readExpression(0);
@@ -195,8 +284,8 @@ private:
                                           " переменной типа " + typeName(targetType));
             return false;
         }
-        ast.statements[ast.statementCount] = {targetIndex, expressionIndex};
-        ++ast.statementCount;
+        node.target = targetIndex;
+        node.expression = expressionIndex;
         return true;
     }
 
@@ -232,7 +321,7 @@ private:
 
         Expression node;
         node.kind = hasRightOperand ? ExpressionKind::Binary : ExpressionKind::Unary;
-        node.type = operandType;
+        node.type = comparisonOperator(token.type) == Operation::None ? operandType : ValueType::Boolean;
         node.operation = operation;
         node.left = left;
         node.right = right;
@@ -270,12 +359,43 @@ private:
     }
 
     int readNegation(int depth) {
-        if (!isCurrentToken(TokenType::NOT)) return readSum(depth);
+        if (!isCurrentToken(TokenType::NOT)) return readComparison(depth);
         const Token& token = tokens[position];
         if (!checkNesting(token, depth)) return NO_EXPRESSION;
         ++position;
         const int operand = readNegation(depth + 1);
         return addOperation(token, Operation::Not, operand);
+    }
+
+    Operation comparisonOperator(TokenType type) const {
+        switch (type) {
+            case TokenType::EQUAL: return Operation::Equal;
+            case TokenType::NOT_EQUAL: return Operation::NotEqual;
+            case TokenType::LESS: return Operation::Less;
+            case TokenType::LESS_EQUAL: return Operation::LessEqual;
+            case TokenType::GREATER: return Operation::Greater;
+            case TokenType::GREATER_EQUAL: return Operation::GreaterEqual;
+            default: return Operation::None;
+        }
+    }
+
+    int readComparison(int depth) {
+        const int left = readSum(depth);
+        const Token* token = currentToken();
+        if (left == NO_EXPRESSION || !token) return left;
+        const Operation operation = comparisonOperator(token->type);
+        if (operation == Operation::None) return left;
+        ++position;
+        const int right = readSum(depth);
+        if (right == NO_EXPRESSION) return NO_EXPRESSION;
+        const int comparison = addOperation(*token, operation, left, right);
+        if (comparison == NO_EXPRESSION) return NO_EXPRESSION;
+        const Token* next = currentToken();
+        if (next && comparisonOperator(next->type) != Operation::None) {
+            reportError(*next, "цепочки сравнений недопустимы");
+            return NO_EXPRESSION;
+        }
+        return comparison;
     }
 
     int readSum(int depth) {
@@ -357,18 +477,17 @@ private:
             reportUnexpectedToken("выражение");
             return NO_EXPRESSION;
         } else {
-            node.kind = ExpressionKind::Variable;
             node.symbol = resolveSymbol(*token);
             if (node.symbol < 0) return NO_EXPRESSION;
-            node.type = result.symbols.entries[node.symbol].type;
+            const Symbol& symbol = result.symbols.entries[node.symbol];
+            node.kind = symbol.isConstant ? ExpressionKind::Constant : ExpressionKind::Variable;
+            node.type = symbol.type;
         }
         ++position;
         return addExpression(*token, node);
     }
 
-    int readInteger(const Token* minus = nullptr) {
-        const Token& token = tokens[position];
-        ++position;
+    int integerMagnitude(const Token& token, const Token* minus) {
         const bool isHex = !token.lexeme.empty() && token.lexeme.front() == '$';
         const int base = isHex ? 16 : 10;
         const int limit = minus == nullptr ? 32767 : 32768;
@@ -394,6 +513,14 @@ private:
             }
             number = number * base + digit;
         }
+        return number;
+    }
+
+    int readInteger(const Token* minus = nullptr) {
+        const Token& token = tokens[position];
+        ++position;
+        const int number = integerMagnitude(token, minus);
+        if (number < 0) return NO_EXPRESSION;
         Expression node;
         node.value = number == 32768 ? -32768 : number;
         const int literal = addExpression(token, node);
@@ -410,6 +537,12 @@ public:
         if (!readRequiredToken(TokenType::IDENTIFIER, "имя программы")) return false;
         if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
 
+        if (isCurrentToken(TokenType::CONST)) {
+            ++position;
+            do {
+                if (!readConstant()) return false;
+            } while (isCurrentToken(TokenType::IDENTIFIER));
+        }
         if (isCurrentToken(TokenType::VAR)) {
             ++position;
             if (!readDeclaration()) return false;
@@ -418,7 +551,7 @@ public:
             }
         }
 
-        if (!readBlock()) return false;
+        if (!readBlock(result.program.first)) return false;
         if (!readRequiredToken(TokenType::DOT, "'.'")) return false;
         if (!readRequiredToken(TokenType::END_OF_FILE, "конец ввода")) return false;
 
@@ -442,7 +575,9 @@ void printExpression(std::ostream& out, const Result& result, int index, int ind
             out << "BooleanLiteral: " << (node.value ? "true" : "false") << '\n';
             break;
         case ExpressionKind::Variable:
-            out << "Variable: " << result.symbols.entries[node.symbol].name << '\n';
+        case ExpressionKind::Constant:
+            out << (node.kind == ExpressionKind::Variable ? "Variable: " : "Constant: ")
+                << result.symbols.entries[node.symbol].name << '\n';
             break;
         case ExpressionKind::Unary:
         case ExpressionKind::Binary:
@@ -451,6 +586,34 @@ void printExpression(std::ostream& out, const Result& result, int index, int ind
             printExpression(out, result, node.left, indent + 2);
             if (node.kind == ExpressionKind::Binary) printExpression(out, result, node.right, indent + 2);
             break;
+    }
+}
+
+void printStatements(std::ostream& out, const Result& result, int index, int indent) {
+    const std::string pad(indent, ' ');
+    while (index != NO_STATEMENT) {
+        const Statement& node = result.program.statements[index];
+        switch (node.kind) {
+            case StatementKind::Assignment:
+                out << pad << "Assignment\n" << pad << "  Target: " << result.symbols.entries[node.target].name << '\n';
+                printExpression(out, result, node.expression, indent + 2);
+                break;
+            case StatementKind::Block:
+                out << pad << "Block\n";
+                printStatements(out, result, node.first, indent + 2);
+                break;
+            case StatementKind::If:
+                out << pad << "If\n" << pad << "  Condition\n";
+                printExpression(out, result, node.expression, indent + 4);
+                out << pad << "  Then\n";
+                printStatements(out, result, node.first, indent + 4);
+                if (node.alternative != NO_STATEMENT) {
+                    out << pad << "  Else\n";
+                    printStatements(out, result, node.alternative, indent + 4);
+                }
+                break;
+        }
+        index = node.next;
     }
 }
 
@@ -471,18 +634,22 @@ void printResult(std::ostream& out, const Result& result) {
     out << "Program\n";
     for (int i = 0; i < result.symbols.count; ++i) {
         const Symbol& entry = result.symbols.entries[i];
-        out << "  VarDeclaration: " << entry.name << " : " << typeName(entry.type) << '\n';
+        out << (entry.isConstant ? "  ConstDeclaration: " : "  VarDeclaration: ")
+            << entry.name << " : " << typeName(entry.type);
+        if (entry.isConstant) {
+            out << " = ";
+            if (entry.type == ValueType::Boolean) out << (entry.value ? "true" : "false");
+            else out << entry.value;
+        }
+        out << '\n';
     }
     out << "  Block\n";
-    for (int i = 0; i < ast.statementCount; ++i) {
-        const Assignment& node = ast.statements[i];
-        out << "    Assignment\n      Target: " << result.symbols.entries[node.target].name << '\n';
-        printExpression(out, result, node.expression, 6);
-    }
+    printStatements(out, result, ast.first, 4);
     out << "Таблица символов\nИмя | Категория | Тип | Область | Объявление\n";
     for (int i = 0; i < result.symbols.count; ++i) {
         const Symbol& entry = result.symbols.entries[i];
-        out << entry.name << " | переменная | " << typeName(entry.type) << " | глобальная | "
+        out << entry.name << (entry.isConstant ? " | константа | " : " | переменная | ")
+            << typeName(entry.type) << " | глобальная | "
             << entry.line << ':' << entry.column << '\n';
     }
 }
