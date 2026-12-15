@@ -1,0 +1,38 @@
+Program
+  ConstDeclaration: limit : integer = 10
+  VarDeclaration: x : integer
+  Procedure: change
+    Parameter: p : ^integer
+    Procedure: step
+      Block
+        If
+          Condition
+            Binary: < : boolean
+              Dereference: p : integer
+              Constant: limit
+          Then
+            Block
+              Assignment
+                Target: p^
+                Binary: + : integer
+                  Dereference: p : integer
+                  IntegerLiteral: 1
+          Else
+            Assignment
+              Target: p^
+              IntegerLiteral: 0
+    Block
+      Call: step
+  Block
+    Assignment
+      Target: x
+      IntegerLiteral: 5
+    Call: change
+      Address: x : ^integer
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+limit | константа | integer | глобальная | 2:7
+x | переменная | integer | глобальная | 3:5
+change | процедура | — | глобальная | 4:11
+p | параметр | ^integer | change | 4:18
+step | процедура | — | change | 5:15

@@ -15,21 +15,27 @@ inline constexpr int MAX_EXPRESSIONS = 1024;
 inline constexpr int MAX_EXPRESSION_NESTING = 128;
 inline constexpr int NO_EXPRESSION = -1;
 
-enum class ValueType { Integer, Boolean };
-enum class ExpressionKind { IntegerLiteral, BooleanLiteral, Variable, Constant, Unary, Binary };
+inline constexpr int GLOBAL_SCOPE = -1;
+
+enum class ValueType { Integer, Boolean, IntegerPointer, NoValue };
+enum class SymbolKind { Variable, Constant, Parameter, Procedure };
+enum class ExpressionKind { IntegerLiteral, BooleanLiteral, Variable, Constant, Address, Dereference, Unary, Binary };
 enum class Operation {
     None, Positive, Negative, Add, Subtract, Multiply, Divide, Not, And, Or,
     Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
 };
-enum class StatementKind { Assignment, Block, If };
+enum class StatementKind { Assignment, Block, If, Call };
 
 struct Symbol {
     std::string name;
     ValueType type = ValueType::Integer;
     int line = 0;
     int column = 0;
-    bool isConstant = false;
+    SymbolKind kind = SymbolKind::Variable;
+    int scope = GLOBAL_SCOPE;
     int value = 0;
+    int parameterCount = 0;
+    int body = NO_STATEMENT;
 };
 
 struct SymbolTable {
@@ -45,11 +51,13 @@ struct Expression {
     Operation operation = Operation::None;
     int left = NO_EXPRESSION;
     int right = NO_EXPRESSION;
+    int nextArgument = NO_EXPRESSION;
 };
 
 struct Statement {
     StatementKind kind = StatementKind::Assignment;
     int target = -1;
+    bool indirect = false;
     int expression = NO_EXPRESSION;
     int first = NO_STATEMENT;
     int alternative = NO_STATEMENT;

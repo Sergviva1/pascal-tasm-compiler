@@ -21,7 +21,13 @@ std::string normalize(std::string name) {
 }
 
 const char* typeName(ValueType type) {
-    return type == ValueType::Integer ? "integer" : "boolean";
+    switch (type) {
+        case ValueType::Integer: return "integer";
+        case ValueType::Boolean: return "boolean";
+        case ValueType::IntegerPointer: return "^integer";
+        case ValueType::NoValue: return "—";
+    }
+    return "";
 }
 
 const char* operationName(Operation operation) {
@@ -53,10 +59,17 @@ private:
     Diagnostic& diagnostic;
     std::size_t position = 0;
     int assignmentCount = 0;
+    int scope = GLOBAL_SCOPE;
 
     const Token* currentToken() const {
         if (position >= tokens.size()) return nullptr;
         return &tokens[position];
+    }
+
+    // До согласования категорий @ и ^ автономные тесты передают их как IDENTIFIER.
+    bool isPointerSign(const char* sign) const {
+        const Token* token = currentToken();
+        return token && token->type == TokenType::IDENTIFIER && token->lexeme == sign;
     }
 
     bool isCurrentToken(TokenType type) const {
@@ -64,7 +77,7 @@ private:
         if (token == nullptr || token->type != type) return false;
         if (type == TokenType::IDENTIFIER) {
             const std::string name = normalize(token->lexeme);
-            if (name == "div" || name == "true" || name == "false") return false;
+            if (name == "div" || name == "true" || name == "false" || name == "^" || name == "@") return false;
         }
         return true;
     }
@@ -102,24 +115,31 @@ private:
         }
     }
 
-    int findSymbol(const std::string& name) const {
+    int findSymbol(const std::string& name, int owner) const {
         const SymbolTable& table = result.symbols;
-        for (int i = 0; i < table.count; ++i) {
-            if (table.entries[i].name == name) return i;
+        for (int i = table.count - 1; i > owner; --i) {
+            if (table.entries[i].scope == owner && table.entries[i].name == name) return i;
         }
         return -1;
     }
 
     int resolveSymbol(const Token& token) {
-        const int index = findSymbol(normalize(token.lexeme));
-        if (index < 0) reportError(token, "имя '" + token.lexeme + "' не объявлено");
-        return index;
+        const std::string name = normalize(token.lexeme);
+        int owner = scope;
+        while (true) {
+            const int index = findSymbol(name, owner);
+            if (index >= 0) return index;
+            if (owner == GLOBAL_SCOPE) break;
+            owner = result.symbols.entries[owner].scope;
+        }
+        reportError(token, "имя '" + token.lexeme + "' не объявлено");
+        return -1;
     }
 
-    bool addSymbol(const Token& token) {
+    bool addSymbol(const Token& token, SymbolKind kind) {
         std::string name = normalize(token.lexeme);
         SymbolTable& table = result.symbols;
-        const int index = findSymbol(name);
+        const int index = findSymbol(name, scope);
         if (index >= 0) {
             const Symbol& previous = table.entries[index];
             reportError(token, "повторное объявление '" + token.lexeme +
@@ -128,12 +148,13 @@ private:
             return false;
         }
         if (table.count >= MAX_SYMBOLS) {
-            const char* limit = table.entries[0].isConstant ? "превышен лимит объявлений: "
-                                                           : "превышен лимит объявленных переменных: ";
+            const bool variablesOnly = kind == SymbolKind::Variable && scope == GLOBAL_SCOPE &&
+                                       table.entries[0].kind == SymbolKind::Variable;
+            const char* limit = variablesOnly ? "превышен лимит объявленных переменных: " : "превышен лимит объявлений: ";
             reportError(token, limit + std::to_string(MAX_SYMBOLS));
             return false;
         }
-        table.entries[table.count] = {std::move(name), ValueType::Integer, token.line, token.column};
+        table.entries[table.count] = {std::move(name), ValueType::Integer, token.line, token.column, kind, scope};
         ++table.count;
         return true;
     }
@@ -141,11 +162,10 @@ private:
     bool readConstant() {
         const Token* name = currentToken();
         if (!readRequiredToken(TokenType::IDENTIFIER, "имя константы")) return false;
-        if (!addSymbol(*name)) return false;
+        if (!addSymbol(*name, SymbolKind::Constant)) return false;
         if (!readRequiredToken(TokenType::EQUAL, "'='")) return false;
 
         Symbol& symbol = result.symbols.entries[result.symbols.count - 1];
-        symbol.isConstant = true;
         const Token* token = currentToken();
         if (token && token->type == TokenType::IDENTIFIER &&
             (normalize(token->lexeme) == "true" || normalize(token->lexeme) == "false")) {
@@ -169,12 +189,13 @@ private:
         return readRequiredToken(TokenType::SEMICOLON, "';'");
     }
 
-    bool readDeclaration() {
+    bool readDeclaration(SymbolKind kind) {
         const int firstName = result.symbols.count;
         while (true) {
             const Token* name = currentToken();
-            if (!readRequiredToken(TokenType::IDENTIFIER, "имя переменной")) return false;
-            if (!addSymbol(*name)) return false;
+            const char* description = kind == SymbolKind::Parameter ? "имя параметра" : "имя переменной";
+            if (!readRequiredToken(TokenType::IDENTIFIER, description)) return false;
+            if (!addSymbol(*name, kind)) return false;
 
             if (!isCurrentToken(TokenType::COMMA)) break;
             ++position;
@@ -182,7 +203,14 @@ private:
 
         if (!readRequiredToken(TokenType::COLON, "':'")) return false;
         ValueType type;
-        if (isCurrentToken(TokenType::INTEGER_TYPE)) {
+        if (isPointerSign("^")) {
+            ++position;
+            if (!isCurrentToken(TokenType::INTEGER_TYPE)) {
+                reportUnexpectedToken("'integer' после '^'");
+                return false;
+            }
+            type = ValueType::IntegerPointer;
+        } else if (isCurrentToken(TokenType::INTEGER_TYPE)) {
             type = ValueType::Integer;
         } else if (isCurrentToken(TokenType::BOOLEAN_TYPE)) {
             type = ValueType::Boolean;
@@ -191,9 +219,56 @@ private:
             return false;
         }
         ++position;
-        if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
         for (int i = firstName; i < result.symbols.count; ++i) {
             result.symbols.entries[i].type = type;
+        }
+        return true;
+    }
+
+    bool readProcedure() {
+        ++position;
+        const Token* name = currentToken();
+        if (!readRequiredToken(TokenType::IDENTIFIER, "имя процедуры")) return false;
+        if (!addSymbol(*name, SymbolKind::Procedure)) return false;
+        scope = result.symbols.count - 1;
+        Symbol& procedure = result.symbols.entries[scope];
+        procedure.type = ValueType::NoValue;
+        if (isCurrentToken(TokenType::LEFT_PAREN)) {
+            ++position;
+            if (!isCurrentToken(TokenType::RIGHT_PAREN)) {
+                if (!readDeclaration(SymbolKind::Parameter)) return false;
+                while (isCurrentToken(TokenType::SEMICOLON)) {
+                    ++position;
+                    if (!readDeclaration(SymbolKind::Parameter)) return false;
+                }
+            }
+            if (!readRequiredToken(TokenType::RIGHT_PAREN, "')'")) return false;
+        }
+        // Параметры идут непосредственно за именем процедуры, до локальных объявлений.
+        procedure.parameterCount = result.symbols.count - scope - 1;
+        if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
+        if (!readDeclarations()) return false;
+        if (!readBlock(procedure.body)) return false;
+        scope = procedure.scope;
+        return readRequiredToken(TokenType::SEMICOLON, "';'");
+    }
+
+    bool readDeclarations() {
+        if (isCurrentToken(TokenType::CONST)) {
+            ++position;
+            do {
+                if (!readConstant()) return false;
+            } while (isCurrentToken(TokenType::IDENTIFIER));
+        }
+        if (isCurrentToken(TokenType::VAR)) {
+            ++position;
+            do {
+                if (!readDeclaration(SymbolKind::Variable)) return false;
+                if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
+            } while (isCurrentToken(TokenType::IDENTIFIER));
+        }
+        while (isCurrentToken(TokenType::PROCEDURE)) {
+            if (!readProcedure()) return false;
         }
         return true;
     }
@@ -236,8 +311,10 @@ private:
             return readBlock(node.first);
         }
         if (isCurrentToken(TokenType::IF)) return readIf(node);
+        if (!readRequiredToken(TokenType::IDENTIFIER, "имя получателя присваивания")) return false;
+        if (isCurrentToken(TokenType::LEFT_PAREN)) return readCall(node, *start);
         ++assignmentCount;
-        return readAssignment(node);
+        return readAssignment(node, *start);
     }
 
     bool readIf(Statement& node) {
@@ -260,24 +337,83 @@ private:
         return true;
     }
 
-    bool readAssignment(Statement& node) {
-        const Token* target = currentToken();
-        if (!readRequiredToken(TokenType::IDENTIFIER, "имя получателя присваивания")) return false;
-        if (!readRequiredToken(TokenType::ASSIGN, "':='")) return false;
-
-        Program& ast = result.program;
-        const int targetIndex = resolveSymbol(*target);
-        if (targetIndex < 0) return false;
-        if (result.symbols.entries[targetIndex].isConstant) {
-            reportError(*target, "нельзя присваивать значение константе '" + target->lexeme + "'");
+    bool readCall(Statement& node, const Token& name) {
+        node.kind = StatementKind::Call;
+        node.target = resolveSymbol(name);
+        if (node.target < 0) return false;
+        const Symbol& procedure = result.symbols.entries[node.target];
+        if (procedure.kind != SymbolKind::Procedure) {
+            reportError(name, "имя '" + name.lexeme + "' не является процедурой");
             return false;
         }
+        ++position;
+        int count = 0;
+        int* link = &node.expression;
+        if (!isCurrentToken(TokenType::RIGHT_PAREN)) {
+            while (true) {
+                const Token* start = currentToken();
+                const int argument = readExpression(0);
+                if (argument == NO_EXPRESSION) return false;
+                if (count >= procedure.parameterCount) {
+                    reportError(*start, "лишний аргумент процедуры '" + name.lexeme + "'");
+                    return false;
+                }
+                const Symbol& parameter = result.symbols.entries[node.target + 1 + count];
+                Expression& value = result.program.expressions[argument];
+                if (value.type != parameter.type) {
+                    reportError(*start, "аргумент '" + parameter.name + "': ожидался " + typeName(parameter.type) +
+                                        ", получен " + typeName(value.type));
+                    return false;
+                }
+                *link = argument;
+                link = &value.nextArgument;
+                ++count;
+                if (!isCurrentToken(TokenType::COMMA)) break;
+                ++position;
+            }
+        }
+        if (!readRequiredToken(TokenType::RIGHT_PAREN, "')'")) return false;
+        if (count != procedure.parameterCount) {
+            reportError(name, "недостаточно аргументов процедуры '" + name.lexeme + "'");
+            return false;
+        }
+        return true;
+    }
+
+    bool readDereference(ValueType& type) {
+        if (type != ValueType::IntegerPointer) {
+            reportError(tokens[position], "разыменование требует ^integer");
+            return false;
+        }
+        ++position;
+        type = ValueType::Integer;
+        return true;
+    }
+
+    bool readAssignment(Statement& node, const Token& target) {
+        Program& ast = result.program;
+        const int targetIndex = resolveSymbol(target);
+        if (targetIndex < 0) return false;
+        const Symbol& symbol = result.symbols.entries[targetIndex];
+        if (symbol.kind == SymbolKind::Constant) {
+            reportError(target, "нельзя присваивать значение константе '" + target.lexeme + "'");
+            return false;
+        }
+        if (symbol.kind == SymbolKind::Procedure) {
+            reportError(target, "для вызова процедуры '" + target.lexeme + "' нужны скобки");
+            return false;
+        }
+        ValueType targetType = symbol.type;
+        if (isPointerSign("^")) {
+            if (!readDereference(targetType)) return false;
+            node.indirect = true;
+        }
+        if (!readRequiredToken(TokenType::ASSIGN, "':='")) return false;
 
         const Token* expressionStart = currentToken();
         const int expressionIndex = readExpression(0);
         if (expressionIndex == NO_EXPRESSION) return false;
 
-        const ValueType targetType = result.symbols.entries[targetIndex].type;
         const ValueType expressionType = ast.expressions[expressionIndex].type;
         if (targetType != expressionType) {
             reportError(*expressionStart, std::string("нельзя присвоить ") + typeName(expressionType) +
@@ -462,6 +598,22 @@ private:
         }
         if (isCurrentToken(TokenType::DECIMAL_INTEGER)) return readInteger();
 
+        if (isPointerSign("@")) {
+            ++position;
+            const Token* name = currentToken();
+            if (!readRequiredToken(TokenType::IDENTIFIER, "имя переменной после '@'")) return NO_EXPRESSION;
+            Expression address;
+            address.symbol = resolveSymbol(*name);
+            if (address.symbol < 0) return NO_EXPRESSION;
+            const Symbol& target = result.symbols.entries[address.symbol];
+            if (target.kind == SymbolKind::Constant || target.type != ValueType::Integer) {
+                reportError(*name, "операция '@' требует изменяемый integer");
+                return NO_EXPRESSION;
+            }
+            address.kind = ExpressionKind::Address;
+            address.type = ValueType::IntegerPointer;
+            return addExpression(*token, address);
+        }
         if (token == nullptr || token->type != TokenType::IDENTIFIER) {
             reportUnexpectedToken("выражение");
             return NO_EXPRESSION;
@@ -473,17 +625,25 @@ private:
             node.kind = ExpressionKind::BooleanLiteral;
             node.type = ValueType::Boolean;
             node.value = name == "true";
-        } else if (name == "div") {
+        } else if (!isCurrentToken(TokenType::IDENTIFIER)) {
             reportUnexpectedToken("выражение");
             return NO_EXPRESSION;
         } else {
             node.symbol = resolveSymbol(*token);
             if (node.symbol < 0) return NO_EXPRESSION;
             const Symbol& symbol = result.symbols.entries[node.symbol];
-            node.kind = symbol.isConstant ? ExpressionKind::Constant : ExpressionKind::Variable;
+            if (symbol.kind == SymbolKind::Procedure) {
+                reportError(*token, "процедура не возвращает значение");
+                return NO_EXPRESSION;
+            }
+            node.kind = symbol.kind == SymbolKind::Constant ? ExpressionKind::Constant : ExpressionKind::Variable;
             node.type = symbol.type;
         }
         ++position;
+        if (node.kind == ExpressionKind::Variable && isPointerSign("^")) {
+            if (!readDereference(node.type)) return NO_EXPRESSION;
+            node.kind = ExpressionKind::Dereference;
+        }
         return addExpression(*token, node);
     }
 
@@ -537,20 +697,7 @@ public:
         if (!readRequiredToken(TokenType::IDENTIFIER, "имя программы")) return false;
         if (!readRequiredToken(TokenType::SEMICOLON, "';'")) return false;
 
-        if (isCurrentToken(TokenType::CONST)) {
-            ++position;
-            do {
-                if (!readConstant()) return false;
-            } while (isCurrentToken(TokenType::IDENTIFIER));
-        }
-        if (isCurrentToken(TokenType::VAR)) {
-            ++position;
-            if (!readDeclaration()) return false;
-            while (isCurrentToken(TokenType::IDENTIFIER)) {
-                if (!readDeclaration()) return false;
-            }
-        }
-
+        if (!readDeclarations()) return false;
         if (!readBlock(result.program.first)) return false;
         if (!readRequiredToken(TokenType::DOT, "'.'")) return false;
         if (!readRequiredToken(TokenType::END_OF_FILE, "конец ввода")) return false;
@@ -579,6 +726,11 @@ void printExpression(std::ostream& out, const Result& result, int index, int ind
             out << (node.kind == ExpressionKind::Variable ? "Variable: " : "Constant: ")
                 << result.symbols.entries[node.symbol].name << '\n';
             break;
+        case ExpressionKind::Address:
+        case ExpressionKind::Dereference:
+            out << (node.kind == ExpressionKind::Address ? "Address: " : "Dereference: ")
+                << result.symbols.entries[node.symbol].name << " : " << typeName(node.type) << '\n';
+            break;
         case ExpressionKind::Unary:
         case ExpressionKind::Binary:
             out << (node.kind == ExpressionKind::Unary ? "Unary: " : "Binary: ")
@@ -594,8 +746,15 @@ void printStatements(std::ostream& out, const Result& result, int index, int ind
     while (index != NO_STATEMENT) {
         const Statement& node = result.program.statements[index];
         switch (node.kind) {
+            case StatementKind::Call:
+                out << pad << "Call: " << result.symbols.entries[node.target].name << '\n';
+                for (int arg = node.expression; arg != NO_EXPRESSION; arg = result.program.expressions[arg].nextArgument) {
+                    printExpression(out, result, arg, indent + 2);
+                }
+                break;
             case StatementKind::Assignment:
-                out << pad << "Assignment\n" << pad << "  Target: " << result.symbols.entries[node.target].name << '\n';
+                out << pad << "Assignment\n" << pad << "  Target: " << result.symbols.entries[node.target].name
+                    << (node.indirect ? "^" : "") << '\n';
                 printExpression(out, result, node.expression, indent + 2);
                 break;
             case StatementKind::Block:
@@ -629,28 +788,54 @@ bool parse(const TokenStorage& tokens, Result& result, Diagnostic& diagnostic) {
     return false;
 }
 
-void printResult(std::ostream& out, const Result& result) {
-    const Program& ast = result.program;
-    out << "Program\n";
-    for (int i = 0; i < result.symbols.count; ++i) {
+static void printDeclarations(std::ostream& out, const Result& result, int scope, int indent) {
+    const std::string pad(indent, ' ');
+    for (int i = scope + 1; i < result.symbols.count; ++i) {
         const Symbol& entry = result.symbols.entries[i];
-        out << (entry.isConstant ? "  ConstDeclaration: " : "  VarDeclaration: ")
-            << entry.name << " : " << typeName(entry.type);
-        if (entry.isConstant) {
+        if (entry.scope != scope) continue;
+        if (entry.kind == SymbolKind::Procedure) {
+            out << pad << "Procedure: " << entry.name << '\n';
+            printDeclarations(out, result, i, indent + 2);
+            out << pad << "  Block\n";
+            printStatements(out, result, entry.body, indent + 4);
+            continue;
+        }
+        out << pad;
+        if (entry.kind == SymbolKind::Parameter) out << "Parameter: ";
+        else if (entry.kind == SymbolKind::Constant) out << "ConstDeclaration: ";
+        else out << "VarDeclaration: ";
+        out << entry.name << " : " << typeName(entry.type);
+        if (entry.kind == SymbolKind::Constant) {
             out << " = ";
             if (entry.type == ValueType::Boolean) out << (entry.value ? "true" : "false");
             else out << entry.value;
         }
         out << '\n';
     }
+}
+
+void printResult(std::ostream& out, const Result& result) {
+    out << "Program\n";
+    printDeclarations(out, result, GLOBAL_SCOPE, 2);
     out << "  Block\n";
-    printStatements(out, result, ast.first, 4);
+    printStatements(out, result, result.program.first, 4);
     out << "Таблица символов\nИмя | Категория | Тип | Область | Объявление\n";
     for (int i = 0; i < result.symbols.count; ++i) {
         const Symbol& entry = result.symbols.entries[i];
-        out << entry.name << (entry.isConstant ? " | константа | " : " | переменная | ")
-            << typeName(entry.type) << " | глобальная | "
-            << entry.line << ':' << entry.column << '\n';
+        out << entry.name << " | ";
+        switch (entry.kind) {
+            case SymbolKind::Procedure: out << "процедура"; break;
+            case SymbolKind::Parameter: out << "параметр"; break;
+            case SymbolKind::Constant: out << "константа"; break;
+            case SymbolKind::Variable: out << "переменная"; break;
+        }
+        std::string path;
+        for (int owner = entry.scope; owner != GLOBAL_SCOPE; owner = result.symbols.entries[owner].scope) {
+            if (!path.empty()) path = "." + path;
+            path = result.symbols.entries[owner].name + path;
+        }
+        out << " | " << typeName(entry.type) << " | " << (path.empty() ? "глобальная" : path)
+            << " | " << entry.line << ':' << entry.column << '\n';
     }
 }
 
