@@ -1,111 +1,112 @@
 #include "parser.hpp"
 #include <iostream>
+#include <string>
 
+using TT = TokenType;
 using namespace pascal::parser;
-using T = TokenType;
 
 namespace {
 struct Item {
-    T type;
+    TT type;
     const char* text;
     int column;
 };
 
 template <std::size_t N>
-void line(TokenStorage& input, int number, const Item (&items)[N]) {
-    for (const Item& item : items) input.add({item.type, item.text, number, item.column});
+void addLine(TokenStorage& input, int line, const Item (&items)[N]) {
+    for (const Item& item : items) input.add({item.type, item.text, line, item.column});
 }
 
 void header(TokenStorage& input, const std::string& name) {
-    input.add({T::PROGRAM, "program", 1, 1});
-    input.add({T::IDENTIFIER, name, 1, 9});
-    input.add({T::SEMICOLON, ";", 1, 14});
+    input.add({TT::PROGRAM, "program", 1, 1});
+    input.add({TT::IDENTIFIER, name, 1, 9});
+    input.add({TT::SEMICOLON, ";", 1, 14});
 }
 
-void footer(TokenStorage& input, int number) {
-    line(input, number, {{T::END_KW, "end", 1}, {T::DOT, ".", 4}});
-    input.add({T::END_OF_FILE, "EOF", number + 1, 1});
+void footer(TokenStorage& input, int line) {
+    addLine(input, line, {{TT::END_KW, "end", 1}, {TT::DOT, ".", 4}});
+    input.add({TT::END_OF_FILE, "EOF", line + 1, 1});
 }
 
-void mandatoryCase(TokenStorage& input, int n) {
-    header(input, "Test" + std::to_string(n));
-    if (n != 4) line(input, 2, {{T::CONST, "const", 1}});
-    if (n == 1 || n == 3) {
-        line(input, 3, {{T::IDENTIFIER, "Limit", 5}, {T::EQUAL, "=", 11}, {T::DECIMAL_INTEGER, "10", 13},
-                        {T::SEMICOLON, ";", 15}});
+void mandatoryCase(TokenStorage& input, int test) {
+    header(input, "Test" + std::to_string(test));
+    if (test != 4) addLine(input, 2, {{TT::CONST, "const", 1}});
+    if (test == 1 || test == 3) {
+        addLine(input, 3, {{TT::IDENTIFIER, "Limit", 5}, {TT::EQUAL, "=", 11}, {TT::DECIMAL_INTEGER, "10", 13},
+                           {TT::SEMICOLON, ";", 15}});
     }
-    if (n == 3) {
-        line(input, 4, {{T::BEGIN_KW, "begin", 1}});
-        line(input, 5, {{T::IDENTIFIER, "Limit", 5}, {T::ASSIGN, ":=", 11}, {T::DECIMAL_INTEGER, "20", 14}});
+    if (test == 3) {
+        addLine(input, 4, {{TT::BEGIN_KW, "begin", 1}});
+        addLine(input, 5, {{TT::IDENTIFIER, "Limit", 5}, {TT::ASSIGN, ":=", 11}, {TT::DECIMAL_INTEGER, "20", 14}});
         footer(input, 6);
         return;
     }
-    if (n == 4) {
-        line(input, 2, {{T::VAR, "var", 1}});
-        line(input, 3, {{T::IDENTIFIER, "x", 5}, {T::COLON, ":", 6}, {T::INTEGER_TYPE, "integer", 8},
-                        {T::SEMICOLON, ";", 15}});
-        line(input, 4, {{T::BEGIN_KW, "begin", 1}});
-        line(input, 5, {{T::IDENTIFIER, "x", 5}, {T::ASSIGN, ":=", 7}, {T::DECIMAL_INTEGER, "5", 10},
-                        {T::SEMICOLON, ";", 11}});
-        line(input, 6, {{T::IF, "if", 5}, {T::IDENTIFIER, "x", 8}, {T::PLUS, "+", 10},
-                        {T::DECIMAL_INTEGER, "1", 12}, {T::THEN, "then", 14}});
-        line(input, 7, {{T::IDENTIFIER, "x", 9}, {T::ASSIGN, ":=", 11}, {T::DECIMAL_INTEGER, "0", 14}});
+    if (test == 4) {
+        addLine(input, 2, {{TT::VAR, "var", 1}});
+        addLine(input, 3, {{TT::IDENTIFIER, "x", 5}, {TT::COLON, ":", 6}, {TT::INTEGER_TYPE, "integer", 8},
+                           {TT::SEMICOLON, ";", 15}});
+        addLine(input, 4, {{TT::BEGIN_KW, "begin", 1}});
+        addLine(input, 5, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "5", 10},
+                           {TT::SEMICOLON, ";", 11}});
+        addLine(input, 6, {{TT::IF, "if", 5}, {TT::IDENTIFIER, "x", 8}, {TT::PLUS, "+", 10},
+                           {TT::DECIMAL_INTEGER, "1", 12}, {TT::THEN, "then", 14}});
+        addLine(input, 7, {{TT::IDENTIFIER, "x", 9}, {TT::ASSIGN, ":=", 11}, {TT::DECIMAL_INTEGER, "0", 14}});
         footer(input, 8);
         return;
     }
-    if (n == 1) {
-        line(input, 4, {{T::IDENTIFIER, "Enabled", 5}, {T::EQUAL, "=", 13}, {T::IDENTIFIER, "true", 15},
-                        {T::SEMICOLON, ";", 19}});
+    if (test == 1) {
+        addLine(input, 4, {{TT::IDENTIFIER, "Enabled", 5}, {TT::EQUAL, "=", 13}, {TT::IDENTIFIER, "true", 15},
+                           {TT::SEMICOLON, ";", 19}});
     } else {
-        line(input, 3, {{T::IDENTIFIER, "Min", 5}, {T::EQUAL, "=", 9}, {T::MINUS, "-", 11},
-                        {T::DECIMAL_INTEGER, "10", 12}, {T::SEMICOLON, ";", 14}});
-        line(input, 4, {{T::IDENTIFIER, "Max", 5}, {T::EQUAL, "=", 9}, {T::DECIMAL_INTEGER, "100", 11},
-                        {T::SEMICOLON, ";", 14}});
+        addLine(input, 3, {{TT::IDENTIFIER, "Min", 5}, {TT::EQUAL, "=", 9}, {TT::MINUS, "-", 11},
+                           {TT::DECIMAL_INTEGER, "10", 12}, {TT::SEMICOLON, ";", 14}});
+        addLine(input, 4, {{TT::IDENTIFIER, "Max", 5}, {TT::EQUAL, "=", 9}, {TT::DECIMAL_INTEGER, "100", 11},
+                           {TT::SEMICOLON, ";", 14}});
     }
-    line(input, 5, {{T::VAR, "var", 1}});
-    line(input, 6, {{T::IDENTIFIER, "x", 5}, {T::COMMA, ",", 6}, {T::IDENTIFIER, "y", 8},
-                    {T::COLON, ":", 9}, {T::INTEGER_TYPE, "integer", 11}, {T::SEMICOLON, ";", 18}});
-    if (n == 1) {
-        line(input, 7, {{T::IDENTIFIER, "flag", 5}, {T::COLON, ":", 9}, {T::BOOLEAN_TYPE, "boolean", 11},
-                        {T::SEMICOLON, ";", 18}});
-        line(input, 8, {{T::BEGIN_KW, "begin", 1}});
-        line(input, 9, {{T::IDENTIFIER, "x", 5}, {T::ASSIGN, ":=", 7}, {T::DECIMAL_INTEGER, "5", 10},
-                        {T::PLUS, "+", 12}, {T::DECIMAL_INTEGER, "2", 14}, {T::SEMICOLON, ";", 15}});
-        line(input, 10, {{T::IDENTIFIER, "flag", 5}, {T::ASSIGN, ":=", 10}, {T::LEFT_PAREN, "(", 13},
-                         {T::IDENTIFIER, "x", 14}, {T::LESS, "<", 16}, {T::IDENTIFIER, "Limit", 18},
-                         {T::RIGHT_PAREN, ")", 23}, {T::AND, "and", 25}, {T::IDENTIFIER, "Enabled", 29},
-                         {T::SEMICOLON, ";", 36}});
-        line(input, 12, {{T::IF, "if", 5}, {T::IDENTIFIER, "flag", 8}, {T::THEN, "then", 13}});
-        line(input, 13, {{T::IDENTIFIER, "y", 9}, {T::ASSIGN, ":=", 11}, {T::IDENTIFIER, "x", 14},
-                         {T::STAR, "*", 16}, {T::DECIMAL_INTEGER, "2", 18}});
-        line(input, 14, {{T::ELSE, "else", 5}});
-        line(input, 15, {{T::IDENTIFIER, "y", 9}, {T::ASSIGN, ":=", 11}, {T::DECIMAL_INTEGER, "0", 14}});
+    addLine(input, 5, {{TT::VAR, "var", 1}});
+    addLine(input, 6, {{TT::IDENTIFIER, "x", 5}, {TT::COMMA, ",", 6}, {TT::IDENTIFIER, "y", 8},
+                       {TT::COLON, ":", 9}, {TT::INTEGER_TYPE, "integer", 11}, {TT::SEMICOLON, ";", 18}});
+    if (test == 1) {
+        addLine(input, 7, {{TT::IDENTIFIER, "flag", 5}, {TT::COLON, ":", 9}, {TT::BOOLEAN_TYPE, "boolean", 11},
+                           {TT::SEMICOLON, ";", 18}});
+        addLine(input, 8, {{TT::BEGIN_KW, "begin", 1}});
+        addLine(input, 9, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "5", 10},
+                           {TT::PLUS, "+", 12}, {TT::DECIMAL_INTEGER, "2", 14}, {TT::SEMICOLON, ";", 15}});
+        addLine(input, 10, {{TT::IDENTIFIER, "flag", 5}, {TT::ASSIGN, ":=", 10}, {TT::LEFT_PAREN, "(", 13},
+                            {TT::IDENTIFIER, "x", 14}, {TT::LESS, "<", 16}, {TT::IDENTIFIER, "Limit", 18},
+                            {TT::RIGHT_PAREN, ")", 23}, {TT::AND, "and", 25}, {TT::IDENTIFIER, "Enabled", 29},
+                            {TT::SEMICOLON, ";", 36}});
+        addLine(input, 12, {{TT::IF, "if", 5}, {TT::IDENTIFIER, "flag", 8}, {TT::THEN, "then", 13}});
+        addLine(input, 13, {{TT::IDENTIFIER, "y", 9}, {TT::ASSIGN, ":=", 11}, {TT::IDENTIFIER, "x", 14},
+                            {TT::STAR, "*", 16}, {TT::DECIMAL_INTEGER, "2", 18}});
+        addLine(input, 14, {{TT::ELSE, "else", 5}});
+        addLine(input, 15, {{TT::IDENTIFIER, "y", 9}, {TT::ASSIGN, ":=", 11}, {TT::DECIMAL_INTEGER, "0", 14}});
         footer(input, 16);
     } else {
-        line(input, 7, {{T::BEGIN_KW, "begin", 1}});
-        line(input, 8, {{T::IDENTIFIER, "x", 5}, {T::ASSIGN, ":=", 7}, {T::DECIMAL_INTEGER, "25", 10},
-                        {T::SEMICOLON, ";", 12}});
-        line(input, 10, {{T::IF, "if", 5}, {T::IDENTIFIER, "x", 8}, {T::GREATER_EQUAL, ">=", 10},
-                         {T::IDENTIFIER, "Min", 13}, {T::THEN, "then", 17}});
-        line(input, 11, {{T::BEGIN_KW, "begin", 5}});
-        line(input, 12, {{T::IF, "if", 9}, {T::IDENTIFIER, "x", 12}, {T::LESS_EQUAL, "<=", 14},
-                         {T::IDENTIFIER, "Max", 17}, {T::THEN, "then", 21}});
-        line(input, 13, {{T::BEGIN_KW, "begin", 9}});
-        line(input, 14, {{T::IDENTIFIER, "y", 13}, {T::ASSIGN, ":=", 15}, {T::IDENTIFIER, "x", 18},
-                         {T::PLUS, "+", 20}, {T::DECIMAL_INTEGER, "1", 22}, {T::SEMICOLON, ";", 23}});
-        line(input, 15, {{T::IDENTIFIER, "x", 13}, {T::ASSIGN, ":=", 15}, {T::IDENTIFIER, "y", 18},
-                         {T::STAR, "*", 20}, {T::DECIMAL_INTEGER, "2", 22}});
-        line(input, 16, {{T::END_KW, "end", 9}});
-        line(input, 17, {{T::ELSE, "else", 9}});
-        line(input, 18, {{T::IDENTIFIER, "y", 13}, {T::ASSIGN, ":=", 15}, {T::IDENTIFIER, "Max", 18}});
-        line(input, 19, {{T::END_KW, "end", 5}});
-        line(input, 20, {{T::ELSE, "else", 5}});
-        line(input, 21, {{T::IDENTIFIER, "y", 9}, {T::ASSIGN, ":=", 11}, {T::IDENTIFIER, "Min", 14},
-                         {T::SEMICOLON, ";", 17}});
-        line(input, 23, {{T::IF, "if", 5}, {T::IDENTIFIER, "y", 8}, {T::NOT_EQUAL, "<>", 10},
-                         {T::DECIMAL_INTEGER, "0", 13}, {T::THEN, "then", 15}});
-        line(input, 24, {{T::IDENTIFIER, "x", 9}, {T::ASSIGN, ":=", 11}, {T::IDENTIFIER, "x", 14},
-                         {T::IDENTIFIER, "div", 16}, {T::DECIMAL_INTEGER, "2", 20}});
+        addLine(input, 7, {{TT::BEGIN_KW, "begin", 1}});
+        addLine(input, 8, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "25", 10},
+                           {TT::SEMICOLON, ";", 12}});
+        addLine(input, 10, {{TT::IF, "if", 5}, {TT::IDENTIFIER, "x", 8}, {TT::GREATER_EQUAL, ">=", 10},
+                            {TT::IDENTIFIER, "Min", 13}, {TT::THEN, "then", 17}});
+        addLine(input, 11, {{TT::BEGIN_KW, "begin", 5}});
+        addLine(input, 12, {{TT::IF, "if", 9}, {TT::IDENTIFIER, "x", 12}, {TT::LESS_EQUAL, "<=", 14},
+                            {TT::IDENTIFIER, "Max", 17}, {TT::THEN, "then", 21}});
+        addLine(input, 13, {{TT::BEGIN_KW, "begin", 9}});
+        addLine(input, 14, {{TT::IDENTIFIER, "y", 13}, {TT::ASSIGN, ":=", 15}, {TT::IDENTIFIER, "x", 18},
+                            {TT::PLUS, "+", 20}, {TT::DECIMAL_INTEGER, "1", 22}, {TT::SEMICOLON, ";", 23}});
+        addLine(input, 15, {{TT::IDENTIFIER, "x", 13}, {TT::ASSIGN, ":=", 15}, {TT::IDENTIFIER, "y", 18},
+                            {TT::STAR, "*", 20}, {TT::DECIMAL_INTEGER, "2", 22}});
+        addLine(input, 16, {{TT::END_KW, "end", 9}});
+        addLine(input, 17, {{TT::ELSE, "else", 9}});
+        addLine(input, 18, {{TT::IDENTIFIER, "y", 13}, {TT::ASSIGN, ":=", 15}, {TT::IDENTIFIER, "Max", 18}});
+        addLine(input, 19, {{TT::END_KW, "end", 5}});
+        addLine(input, 20, {{TT::ELSE, "else", 5}});
+        addLine(input, 21, {{TT::IDENTIFIER, "y", 9}, {TT::ASSIGN, ":=", 11}, {TT::IDENTIFIER, "Min", 14},
+                            {TT::SEMICOLON, ";", 17}});
+        addLine(input, 23, {{TT::IF, "if", 5}, {TT::IDENTIFIER, "y", 8}, {TT::NOT_EQUAL, "<>", 10},
+                            {TT::DECIMAL_INTEGER, "0", 13}, {TT::THEN, "then", 15}});
+        addLine(input, 24, {{TT::IDENTIFIER, "x", 9}, {TT::ASSIGN, ":=", 11}, {TT::IDENTIFIER, "x", 14},
+                            {TT::IDENTIFIER, "div", 16}, {TT::DECIMAL_INTEGER, "2", 20}});
         footer(input, 25);
     }
 }
@@ -114,7 +115,7 @@ template <std::size_t N>
 bool rejects(const Item (&items)[N], int column, const char* error) {
     TokenStorage input;
     header(input, "Extra");
-    line(input, 2, items);
+    addLine(input, 2, items);
     footer(input, 3);
     Result result;
     Diagnostic diagnostic;
@@ -130,14 +131,14 @@ bool rejects(const Item (&items)[N], int column, const char* error) {
 bool hexCase(bool showResult) {
     TokenStorage input;
     header(input, "HexT1");
-    line(input, 2, {{T::CONST, "const", 1}, {T::IDENTIFIER, "Min", 7}, {T::EQUAL, "=", 11},
-                    {T::MINUS, "-", 13}, {T::DECIMAL_INTEGER, "$8000", 14}, {T::SEMICOLON, ";", 19}});
-    line(input, 3, {{T::VAR, "var", 1}, {T::IDENTIFIER, "x", 5}, {T::COLON, ":", 6},
-                    {T::INTEGER_TYPE, "integer", 8}, {T::SEMICOLON, ";", 15}});
-    line(input, 4, {{T::BEGIN_KW, "begin", 1}});
-    line(input, 5, {{T::IF, "if", 3}, {T::IDENTIFIER, "Min", 6}, {T::LESS, "<", 10},
-                    {T::DECIMAL_INTEGER, "$7fff", 12}, {T::THEN, "then", 18}});
-    line(input, 6, {{T::IDENTIFIER, "x", 5}, {T::ASSIGN, ":=", 7}, {T::DECIMAL_INTEGER, "$fF", 10}});
+    addLine(input, 2, {{TT::CONST, "const", 1}, {TT::IDENTIFIER, "Min", 7}, {TT::EQUAL, "=", 11},
+                       {TT::MINUS, "-", 13}, {TT::DECIMAL_INTEGER, "$8000", 14}, {TT::SEMICOLON, ";", 19}});
+    addLine(input, 3, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "x", 5}, {TT::COLON, ":", 6},
+                       {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15}});
+    addLine(input, 4, {{TT::BEGIN_KW, "begin", 1}});
+    addLine(input, 5, {{TT::IF, "if", 3}, {TT::IDENTIFIER, "Min", 6}, {TT::LESS, "<", 10},
+                       {TT::DECIMAL_INTEGER, "$7fff", 12}, {TT::THEN, "then", 18}});
+    addLine(input, 6, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "$fF", 10}});
     footer(input, 7);
     Result result;
     Diagnostic diagnostic;
@@ -156,37 +157,46 @@ bool hexCase(bool showResult) {
            ast.expressions[comparison.right].value == 32767 && ast.expressions[assignment.expression].value == 255;
 }
 
-bool extra() {
+bool extraCases() {
     bool ok = hexCase(false);
-    ok &= rejects({{T::CONST, "const", 1}, {T::IDENTIFIER, "x", 7}, {T::EQUAL, "=", 9},
-                   {T::DECIMAL_INTEGER, "$8000", 11}}, 11, "вне диапазона");
-    ok &= rejects({{T::CONST, "const", 1}, {T::IDENTIFIER, "x", 7}, {T::EQUAL, "=", 9},
-                   {T::DECIMAL_INTEGER, "$1G", 11}}, 11, "некорректный целочисленный литерал");
-    ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::IDENTIFIER,"true",10},
-                       {T::LESS,"<",15}, {T::DECIMAL_INTEGER,"5",17}}, 15, "операндов типа integer");
-    ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::DECIMAL_INTEGER,"1",10}, {T::LESS,"<",12},
-                   {T::DECIMAL_INTEGER,"2",14}, {T::LESS,"<",16}, {T::DECIMAL_INTEGER,"3",18}}, 16, "цепочки");
-    ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::IDENTIFIER,"true",10},
-                   {T::BEGIN_KW,"begin",15}}, 15, "'then'");
-    ok &= rejects({{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::IDENTIFIER,"true",10}, {T::THEN,"then",15},
-                   {T::BEGIN_KW,"begin",20}, {T::END_KW,"end",26}, {T::SEMICOLON,";",29},
-                   {T::ELSE,"else",31}}, 29, "перед 'else'");
-    ok &= rejects({{T::CONST,"const",1}, {T::IDENTIFIER,"x",7}, {T::EQUAL,"=",9}, {T::DECIMAL_INTEGER,"1",11},
-                   {T::SEMICOLON,";",12}, {T::VAR,"var",14}, {T::IDENTIFIER,"X",18}}, 18, "повторное объявление");
-    ok &= rejects({{T::CONST,"const",1}, {T::IDENTIFIER,"x",7}, {T::EQUAL,"=",9},
-                   {T::DECIMAL_INTEGER,"32768",11}}, 11, "вне диапазона");
+    ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
+                   {TT::DECIMAL_INTEGER, "$8000", 11}}, 11, "вне диапазона");
+    ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
+                   {TT::DECIMAL_INTEGER, "$1G", 11}}, 11, "некорректный целочисленный литерал");
+    ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::IDENTIFIER, "true", 10},
+                   {TT::LESS, "<", 15}, {TT::DECIMAL_INTEGER, "5", 17}}, 15, "операндов типа integer");
+    ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::DECIMAL_INTEGER, "1", 10},
+                   {TT::LESS, "<", 12},
+                   {TT::DECIMAL_INTEGER, "2", 14}, {TT::LESS, "<", 16},
+                   {TT::DECIMAL_INTEGER, "3", 18}}, 16, "цепочки");
+    ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::IDENTIFIER, "true", 10},
+                   {TT::BEGIN_KW, "begin", 15}}, 15, "'then'");
+    ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::IDENTIFIER, "true", 10},
+                   {TT::THEN, "then", 15},
+                   {TT::BEGIN_KW, "begin", 20}, {TT::END_KW, "end", 26}, {TT::SEMICOLON, ";", 29},
+                   {TT::ELSE, "else", 31}}, 29, "перед 'else'");
+    ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
+                   {TT::DECIMAL_INTEGER, "1", 11},
+                   {TT::SEMICOLON, ";", 12}, {TT::VAR, "var", 14},
+                   {TT::IDENTIFIER, "X", 18}}, 18, "повторное объявление");
+    ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
+                   {TT::DECIMAL_INTEGER, "32768", 11}}, 11, "вне диапазона");
     Result result;
     Diagnostic diagnostic;
     TokenStorage nested;
     header(nested, "Extra");
-    line(nested, 2, {{T::CONST,"const",1}, {T::IDENTIFIER,"x",7}, {T::EQUAL,"=",9}, {T::MINUS,"-",11},
-                     {T::DECIMAL_INTEGER,"32768",12}, {T::SEMICOLON,";",17}});
-    line(nested, 3, {{T::BEGIN_KW,"begin",1}, {T::IF,"if",7}, {T::NOT,"not",10}, {T::IDENTIFIER,"X",14},
-                     {T::PLUS,"+",16}, {T::DECIMAL_INTEGER,"1",18}, {T::GREATER,">",20},
-                     {T::DECIMAL_INTEGER,"0",22}, {T::THEN,"then",24}});
-    line(nested, 4, {{T::IF,"if",1}, {T::IDENTIFIER,"x",4}, {T::EQUAL,"=",6}, {T::DECIMAL_INTEGER,"1",8},
-                     {T::THEN,"then",10}, {T::BEGIN_KW,"begin",15}, {T::END_KW,"end",21}, {T::ELSE,"else",25},
-                     {T::BEGIN_KW,"begin",30}, {T::END_KW,"end",36}});
+    addLine(nested, 2, {{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
+                        {TT::MINUS, "-", 11},
+                        {TT::DECIMAL_INTEGER, "32768", 12}, {TT::SEMICOLON, ";", 17}});
+    addLine(nested, 3, {{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::NOT, "not", 10},
+                        {TT::IDENTIFIER, "X", 14},
+                        {TT::PLUS, "+", 16}, {TT::DECIMAL_INTEGER, "1", 18}, {TT::GREATER, ">", 20},
+                        {TT::DECIMAL_INTEGER, "0", 22}, {TT::THEN, "then", 24}});
+    addLine(nested, 4, {{TT::IF, "if", 1}, {TT::IDENTIFIER, "x", 4}, {TT::EQUAL, "=", 6},
+                        {TT::DECIMAL_INTEGER, "1", 8},
+                        {TT::THEN, "then", 10}, {TT::BEGIN_KW, "begin", 15}, {TT::END_KW, "end", 21},
+                        {TT::ELSE, "else", 25},
+                        {TT::BEGIN_KW, "begin", 30}, {TT::END_KW, "end", 36}});
     footer(nested, 5);
     if (!parse(nested, result, diagnostic)) {
         printDiagnostic(std::cerr, diagnostic);
@@ -201,8 +211,8 @@ bool extra() {
     for (int count = MAX_STATEMENTS; count <= MAX_STATEMENTS + 1; ++count) {
         TokenStorage input;
         header(input, "Extra");
-        for (int i = 0; i <= count; ++i) input.add({T::BEGIN_KW, "begin", i + 2, 1});
-        for (int i = 0; i < count; ++i) input.add({T::END_KW, "end", count + 3 + i, 1});
+        for (int i = 0; i <= count; ++i) input.add({TT::BEGIN_KW, "begin", i + 2, 1});
+        for (int i = 0; i < count; ++i) input.add({TT::END_KW, "end", count + 3 + i, 1});
         footer(input, 2 * count + 3);
         const bool parsed = parse(input, result, diagnostic);
         if (count == MAX_STATEMENTS) ok &= parsed && ast.statementCount == count;
@@ -212,10 +222,10 @@ bool extra() {
 }
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char* argv[]) {
     if (argc != 2) return 1;
     const std::string name = argv[1];
-    if (name == "--extra") return extra() ? 0 : 1;
+    if (name == "--extra") return extraCases() ? 0 : 1;
     if (name == "--hex") return hexCase(true) ? 0 : 1;
     if (name.size() != 2 || name[0] != 'T' || name[1] < '1' || name[1] > '4') return 1;
     TokenStorage input;
