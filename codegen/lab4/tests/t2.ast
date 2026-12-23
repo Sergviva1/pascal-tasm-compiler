@@ -1,0 +1,25 @@
+VAR x
+VAR y
+CONST limit NUMBER 10
+CONST two NUMBER 2
+PROC twice REF a
+    SET a MUL VARIABLE a VARIABLE two
+ENDPROC
+PROC calc REF p
+    IF LT VARIABLE p VARIABLE limit
+        IF LT VARIABLE p NUMBER 0
+            SET p DIV VARIABLE p VARIABLE two
+        ELSE
+            CALL twice REF p
+        ENDIF
+    ELSE
+        CALL twice REF y
+        SET p SUB VARIABLE p VARIABLE two
+    ENDIF
+ENDPROC
+SET x NUMBER -5
+SET y NUMBER 3
+CALL calc REF x
+CALL calc REF y
+SET x ADD VARIABLE x NUMBER 12
+CALL calc REF x

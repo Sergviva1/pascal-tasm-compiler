@@ -1,0 +1,7 @@
+VAR x
+CONST step NUMBER $5
+PROC increase REF p
+    SET p ADD VARIABLE p VARIABLE step
+ENDPROC
+SET x NUMBER 2
+CALL increase REF x

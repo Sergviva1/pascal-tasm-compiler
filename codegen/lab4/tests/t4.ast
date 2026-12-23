@@ -1,0 +1,5 @@
+CONST limit NUMBER 10
+PROC clear REF p
+    SET p NUMBER 0
+ENDPROC
+CALL clear REF limit

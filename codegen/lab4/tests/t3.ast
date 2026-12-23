@@ -1,0 +1,2 @@
+CONST limit NUMBER 10
+SET limit NUMBER 1
