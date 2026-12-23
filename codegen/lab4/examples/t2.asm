@@ -1,46 +1,78 @@
 .8086
 .MODEL SMALL
-.STACK 256
+.STACK 4096
 
 .DATA
-    cg_dummy DB 0
-    v_0 DW ?
-    v_1 DW ?
+    v_1 DW 0
+    cg_stack_limit DW 0
 
 .CODE
-p_0 PROC NEAR
-    mov ax, [si]
-    push ax
-    mov ax, 2
-    mov bx, ax
-    pop ax
-    imul bx
-    jno arith_ok_0
-    jmp near ptr cg_arithmetic_error
-arith_ok_0:
-    mov [si], ax
-
+p_2 PROC NEAR
+    mov cx, sp
+    sub cx, 2
+    jnc stack_cmp_0
+    jmp near ptr cg_stack_error
+stack_cmp_0:
+    cmp cx, cg_stack_limit
+    jae stack_ok_0
+    jmp near ptr cg_stack_error
+stack_ok_0:
+    push bp
+    mov bp, sp
+    mov cx, sp
+    sub cx, 4
+    jnc stack_cmp_1
+    jmp near ptr cg_stack_error
+stack_cmp_1:
+    cmp cx, cg_stack_limit
+    jae stack_ok_1
+    jmp near ptr cg_stack_error
+stack_ok_1:
+    mov si, bp
+    push si
+    call p_4
+    add sp, 2
+    mov sp, bp
+    pop bp
     ret
-p_0 ENDP
+p_2 ENDP
 
-p_3 PROC NEAR
-    mov ax, [si]
+p_4 PROC NEAR
+    mov cx, sp
+    sub cx, 2
+    jnc stack_cmp_2
+    jmp near ptr cg_stack_error
+stack_cmp_2:
+    cmp cx, cg_stack_limit
+    jae stack_ok_2
+    jmp near ptr cg_stack_error
+stack_ok_2:
+    push bp
+    mov bp, sp
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov ax, word ptr ss:[si+6]
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov dx, word ptr ss:[si+8]
+    or dx, dx
+    jnz ptr_ok_4
+    jmp near ptr cg_pointer_error
+ptr_ok_4:
+    mov es, dx
+    mov bx, ax
+    mov ax, word ptr es:[bx]
+    mov cx, sp
+    sub cx, 2
+    jnc stack_cmp_5
+    jmp near ptr cg_stack_error
+stack_cmp_5:
+    cmp cx, cg_stack_limit
+    jae stack_ok_5
+    jmp near ptr cg_stack_error
+stack_ok_5:
     push ax
     mov ax, 10
-    mov bx, ax
-    pop ax
-    cmp ax, bx
-    mov ax, 1
-    jl cmp_done_3
-    dec ax
-cmp_done_3:
-    or ax, ax
-    jnz then_4
-    jmp next_4
-then_4:
-    mov ax, [si]
-    push ax
-    mov ax, 0
     mov bx, ax
     pop ax
     cmp ax, bx
@@ -49,75 +81,107 @@ then_4:
     dec ax
 cmp_done_6:
     or ax, ax
-    jnz then_5
-    jmp next_5
-then_5:
-    mov ax, [si]
+    jnz then_3
+    jmp near ptr next_3
+then_3:
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov ax, word ptr ss:[si+6]
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov dx, word ptr ss:[si+8]
+    or dx, dx
+    jnz ptr_ok_7
+    jmp near ptr cg_pointer_error
+ptr_ok_7:
+    mov es, dx
+    mov bx, ax
+    mov ax, word ptr es:[bx]
+    mov cx, sp
+    sub cx, 2
+    jnc stack_cmp_8
+    jmp near ptr cg_stack_error
+stack_cmp_8:
+    cmp cx, cg_stack_limit
+    jae stack_ok_8
+    jmp near ptr cg_stack_error
+stack_ok_8:
     push ax
-    mov ax, 2
+    mov ax, 1
     mov bx, ax
     pop ax
-    call cg_divide
-    mov [si], ax
-
-    jmp next_7
-next_5:
-    call p_0
-next_7:
-    jmp next_10
-next_4:
-    push si
-    mov si, OFFSET v_1
-    call p_0
-    pop si
-    mov ax, [si]
-    push ax
-    mov ax, 2
-    mov bx, ax
-    pop ax
-    sub ax, bx
-    jno arith_ok_1
+    add ax, bx
+    jno arith_ok_9
     jmp near ptr cg_arithmetic_error
-arith_ok_1:
-    mov [si], ax
-
-next_10:
+arith_ok_9:
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov bx, word ptr ss:[si+6]
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov dx, word ptr ss:[si+8]
+    or dx, dx
+    jnz ptr_ok_10
+    jmp near ptr cg_pointer_error
+ptr_ok_10:
+    mov es, dx
+    mov word ptr es:[bx], ax
+    jmp near ptr end_3
+next_3:
+    mov ax, 0
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov bx, word ptr ss:[si+6]
+    mov si, bp
+    mov si, word ptr ss:[si+4]
+    mov dx, word ptr ss:[si+8]
+    or dx, dx
+    jnz ptr_ok_11
+    jmp near ptr cg_pointer_error
+ptr_ok_11:
+    mov es, dx
+    mov word ptr es:[bx], ax
+end_3:
+    mov sp, bp
+    pop bp
     ret
-p_3 ENDP
+p_4 ENDP
 
 main PROC
     mov ax, @data
     mov ds, ax
-
-    mov ax, -5
-    mov v_0, ax
-
-    mov ax, 3
-    mov v_1, ax
-
-    push si
-    mov si, OFFSET v_0
-    call p_3
-    pop si
-    push si
-    mov si, OFFSET v_1
-    call p_3
-    pop si
-    mov ax, v_0
+    mov ax, sp
+    sub ax, 3968
+    mov cg_stack_limit, ax
+    xor bp, bp
+    mov ax, 5
+    mov word ptr v_1, ax
+    mov ax, OFFSET v_1
+    mov dx, ds
+    mov cx, sp
+    sub cx, 4
+    jnc stack_cmp_12
+    jmp near ptr cg_stack_error
+stack_cmp_12:
+    cmp cx, cg_stack_limit
+    jae stack_ok_12
+    jmp near ptr cg_stack_error
+stack_ok_12:
+    push dx
     push ax
-    mov ax, 12
-    mov bx, ax
-    pop ax
-    add ax, bx
-    jno arith_ok_2
-    jmp near ptr cg_arithmetic_error
-arith_ok_2:
-    mov v_0, ax
-
+    mov cx, sp
+    sub cx, 4
+    jnc stack_cmp_13
+    jmp near ptr cg_stack_error
+stack_cmp_13:
+    cmp cx, cg_stack_limit
+    jae stack_ok_13
+    jmp near ptr cg_stack_error
+stack_ok_13:
+    xor si, si
     push si
-    mov si, OFFSET v_0
-    call p_3
-    pop si
+    call p_2
+    add sp, 6
     mov ax, 4C00h
     int 21h
 main ENDP
@@ -133,12 +197,17 @@ cg_div_ok:
     cwd
     idiv bx
     ret
+cg_divide ENDP
 cg_div_error:
     mov ax, 4C02h
     int 21h
-cg_divide ENDP
-
 cg_arithmetic_error:
     mov ax, 4C03h
+    int 21h
+cg_stack_error:
+    mov ax, 4C04h
+    int 21h
+cg_pointer_error:
+    mov ax, 4C05h
     int 21h
 END main

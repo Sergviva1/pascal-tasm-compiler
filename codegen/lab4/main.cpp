@@ -5,6 +5,7 @@
 #include "ast_loader.h"
 
 using namespace std;
+using namespace pascal::parser;
 
 struct TestCase
 {
@@ -13,13 +14,23 @@ struct TestCase
     const char* expectedError;
 };
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc == 3)
+    {
+        Result result;
+        return loadAST(argv[1], result) && generate(result, argv[2]) ? 0 : 1;
+    }
+    if (argc != 1)
+    {
+        cerr << "Usage: generator [input.ast output.asm]\n";
+        return 1;
+    }
     const TestCase tests[] = {
         {"tests/t1.ast", "TASM/program.asm", nullptr},
         {"tests/t2.ast", "TASM/t2.asm", nullptr},
         {"tests/t3.ast", "TASM/t3.asm", "cannot assign to a constant"},
-        {"tests/t4.ast", "TASM/t4.asm", "pointer argument must be a variable"}
+        {"tests/t4.ast", "TASM/t4.asm", "argument type mismatch"}
     };
 
     ofstream results("results/results.txt");
@@ -33,7 +44,7 @@ int main()
     bool allPassed = true;
     for (int i = 0; i < 4; ++i)
     {
-        Program program;
+        Result program;
         cout << "T" << i + 1 << ": ";
         results << "T" << i + 1 << ": ";
 

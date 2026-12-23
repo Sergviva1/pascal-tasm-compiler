@@ -1,51 +1,98 @@
 #pragma once
 
+#if __has_include("parser.hpp")
+#include "parser.hpp"
+#else
+#include <iosfwd>
 #include <string>
+class TokenStorage;
 
-const int CAPACITY = 100;
-const int EXPRESSION_CAPACITY = 1024;
-const int MAX_EXPRESSION_DEPTH = 64;
+namespace pascal::parser {
 
-enum ExpressionKind
-{
-    NUMBER,
-    VARIABLE,
-    POS, NEG,
-    ADD, SUB, MUL, DIVIDE, MOD,
-    EQ, NE, LT, LE, GT, GE
+inline constexpr int MAX_SYMBOLS = 100;
+inline constexpr int MAX_STATEMENTS = 100;
+inline constexpr int MAX_VARIABLES = MAX_SYMBOLS;
+inline constexpr int MAX_ASSIGNMENTS = MAX_STATEMENTS;
+inline constexpr int NO_STATEMENT = -1;
+inline constexpr int MAX_EXPRESSIONS = 1024;
+inline constexpr int MAX_EXPRESSION_NESTING = 128;
+inline constexpr int NO_EXPRESSION = -1;
+
+inline constexpr int GLOBAL_SCOPE = -1;
+
+enum class ValueType { Integer, Boolean, IntegerPointer, NoValue };
+enum class SymbolKind { Variable, Constant, Parameter, Procedure };
+enum class ExpressionKind { IntegerLiteral, BooleanLiteral, Variable, Constant, Address, Dereference, Unary, Binary };
+enum class Operation {
+    None, Positive, Negative, Add, Subtract, Multiply, Divide, Not, And, Or,
+    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
 };
+enum class StatementKind { Assignment, Block, If, Call };
 
-struct Expression
-{
-    ExpressionKind kind;
-    int number = 0;
+struct Symbol {
     std::string name;
-    int left = -1;
-    int right = -1;
+    ValueType type = ValueType::Integer;
+    int line = 0;
+    int column = 0;
+    SymbolKind kind = SymbolKind::Variable;
+    int scope = GLOBAL_SCOPE;
+    int value = 0;
+    int parameterCount = 0;
+    int body = NO_STATEMENT;
 };
 
-enum StatementKind { ASSIGN, PROC_BEGIN, PROC_END, CALL, IF_BEGIN, OTHERWISE, IF_END };
-
-struct Statement
-{
-    StatementKind kind = ASSIGN;
-    std::string target;
-    std::string pointer;
-    int expression = -1;
+struct SymbolTable {
+    Symbol entries[MAX_SYMBOLS];
+    int count = 0;
 };
 
-struct Program
-{
-    std::string variables[CAPACITY];
-    int variableCount = 0;
-    std::string constants[CAPACITY];
-    int values[CAPACITY]{};
-    int constantCount = 0;
-    Statement statements[CAPACITY]{};
-    int statementCount = 0;
-    Expression expressions[EXPRESSION_CAPACITY]{};
+struct Expression {
+    ExpressionKind kind = ExpressionKind::IntegerLiteral;
+    ValueType type = ValueType::Integer;
+    int value = 0;
+    int symbol = -1;
+    Operation operation = Operation::None;
+    int left = NO_EXPRESSION;
+    int right = NO_EXPRESSION;
+    int nextArgument = NO_EXPRESSION;
+};
+
+struct Statement {
+    StatementKind kind = StatementKind::Assignment;
+    int target = -1;
+    bool indirect = false;
+    int expression = NO_EXPRESSION;
+    int first = NO_STATEMENT;
+    int alternative = NO_STATEMENT;
+    int next = NO_STATEMENT;
+};
+
+struct Program {
+    Expression expressions[MAX_EXPRESSIONS];
     int expressionCount = 0;
+    Statement statements[MAX_STATEMENTS];
+    int first = NO_STATEMENT;
+    int statementCount = 0;
 };
 
-const char* validate(const Program& program);
-bool generate(const Program& program, const char* path);
+struct Result {
+    Program program;
+    SymbolTable symbols;
+};
+
+struct Diagnostic {
+    int line = 0;
+    int column = 0;
+    std::string message;
+};
+
+bool parse(const TokenStorage& tokens, Result& result, Diagnostic& diagnostic);
+void printResult(std::ostream& out, const Result& result);
+void printDiagnostic(std::ostream& out, const Diagnostic& diagnostic);
+
+}
+
+#endif
+
+const char* validate(const pascal::parser::Result& result);
+bool generate(const pascal::parser::Result& result, const char* path);

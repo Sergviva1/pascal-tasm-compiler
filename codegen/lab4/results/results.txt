@@ -1,9 +1,4 @@
 T1: Created: TASM/program.asm
 T2: Created: TASM/t2.asm
 T3: Expected error: cannot assign to a constant
-T4: Expected error: pointer argument must be a variable
-DOSBox 0.74, TASM 1.0, TLINK 5.1. Both programs ran with exit code 0.
-Verification builds dumped memory before exit. No assembler errors or warnings.
-T1: DS:0001 = 07 00 (x = 7). PASS
-T2: DS:0001 = 08 00 0C 00 (x = 8, y = 12). PASS
-T2: DATA 5 bytes, STACK 256 bytes. Maximum explicit stack use 10 bytes.
+T4: Expected error: argument type mismatch
