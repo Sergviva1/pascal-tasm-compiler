@@ -111,7 +111,8 @@ bool literals(Result& result, Diagnostic& diagnostic) {
         startAssignment(input, 4);
         if (test.negative) input.add({TT::MINUS, "-", 4, 8});
         const int column = test.negative ? 9 : 8;
-        input.add({TT::DECIMAL_INTEGER, test.text, 4, column});
+        const TT type = test.text[0] == '$' ? TT::HEX_INTEGER : TT::DECIMAL_INTEGER;
+        input.add({type, test.text, 4, column});
         footer(input, 5);
         const bool parsed = parse(input, result, diagnostic);
         if (!test.valid) {

@@ -1,4 +1,4 @@
-if(CASE STREQUAL "T1" OR CASE STREQUAL "T2")
+if(CASE MATCHES "^(T1|T2|Hex|Comments)$")
     set(expected_status 0)
 else()
     set(expected_status 3)

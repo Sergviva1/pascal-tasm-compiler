@@ -14,14 +14,15 @@ if(BUILD_TESTING)
             add_test(NAME parser.${lab}.T${n} COMMAND ${CMAKE_COMMAND}
                 -DRUNNER=$<TARGET_FILE:${runner}> -DLAB=${lab} -DCASE=T${n}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake")
-            # У лексера пока нет токенов @ и ^.
-            if(lab STREQUAL "lab4" AND (n EQUAL 2 OR n EQUAL 4))
-                continue()
-            endif()
             add_test(NAME parser.${lab}.cli.T${n} COMMAND ${CMAKE_COMMAND}
                 -DCLI=$<TARGET_FILE:parser_cli> -DLAB=${lab} -DCASE=T${n}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake")
         endforeach()
+    endforeach()
+    foreach(case IN ITEMS Hex Comments)
+        add_test(NAME parser.lab4.cli.${case} COMMAND ${CMAKE_COMMAND}
+            -DCLI=$<TARGET_FILE:parser_cli> -DLAB=lab4 -DCASE=${case}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake")
     endforeach()
     add_test(NAME parser.lab1.boundaries COMMAND parser_lab1_tests --boundaries)
     add_test(NAME parser.lab2.extra COMMAND parser_lab2_tests --extra)

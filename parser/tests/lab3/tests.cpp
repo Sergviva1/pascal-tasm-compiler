@@ -132,13 +132,13 @@ bool hexCase(bool showResult) {
     TokenStorage input;
     header(input, "HexT1");
     addLine(input, 2, {{TT::CONST, "const", 1}, {TT::IDENTIFIER, "Min", 7}, {TT::EQUAL, "=", 11},
-                       {TT::MINUS, "-", 13}, {TT::DECIMAL_INTEGER, "$8000", 14}, {TT::SEMICOLON, ";", 19}});
+                       {TT::MINUS, "-", 13}, {TT::HEX_INTEGER, "$8000", 14}, {TT::SEMICOLON, ";", 19}});
     addLine(input, 3, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "x", 5}, {TT::COLON, ":", 6},
                        {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15}});
     addLine(input, 4, {{TT::BEGIN_KW, "begin", 1}});
     addLine(input, 5, {{TT::IF, "if", 3}, {TT::IDENTIFIER, "Min", 6}, {TT::LESS, "<", 10},
-                       {TT::DECIMAL_INTEGER, "$7fff", 12}, {TT::THEN, "then", 18}});
-    addLine(input, 6, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "$fF", 10}});
+                       {TT::HEX_INTEGER, "$7fff", 12}, {TT::THEN, "then", 18}});
+    addLine(input, 6, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::HEX_INTEGER, "$fF", 10}});
     footer(input, 7);
     Result result;
     Diagnostic diagnostic;
@@ -160,9 +160,9 @@ bool hexCase(bool showResult) {
 bool extraCases() {
     bool ok = hexCase(false);
     ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
-                   {TT::DECIMAL_INTEGER, "$8000", 11}}, 11, "вне диапазона");
+                   {TT::HEX_INTEGER, "$8000", 11}}, 11, "вне диапазона");
     ok &= rejects({{TT::CONST, "const", 1}, {TT::IDENTIFIER, "x", 7}, {TT::EQUAL, "=", 9},
-                   {TT::DECIMAL_INTEGER, "$1G", 11}}, 11, "некорректный целочисленный литерал");
+                   {TT::HEX_INTEGER, "$1G", 11}}, 11, "некорректный целочисленный литерал");
     ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::IDENTIFIER, "true", 10},
                    {TT::LESS, "<", 15}, {TT::DECIMAL_INTEGER, "5", 17}}, 15, "операндов типа integer");
     ok &= rejects({{TT::BEGIN_KW, "begin", 1}, {TT::IF, "if", 7}, {TT::DECIMAL_INTEGER, "1", 10},

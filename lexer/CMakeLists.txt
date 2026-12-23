@@ -8,5 +8,13 @@ if(BUILD_TESTING)
     foreach(n RANGE 1 4)
         add_test(NAME lexer.T${n} COMMAND ${CMAKE_COMMAND}
             -DCLI=$<TARGET_FILE:lexer_cli> -DN=${n} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run.cmake)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/T${n}")
+        set_tests_properties(lexer.T${n} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/T${n}")
+    endforeach()
+    foreach(n RANGE 1 10)
+        add_test(NAME lexer.lab4.T${n} COMMAND ${CMAKE_COMMAND}
+            -DCLI=$<TARGET_FILE:lexer_cli> -DN=${n} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab4/run.cmake)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/lab4/T${n}")
+        set_tests_properties(lexer.lab4.T${n} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/lab4/T${n}")
     endforeach()
 endif()

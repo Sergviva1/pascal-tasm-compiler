@@ -66,10 +66,8 @@ private:
         return &tokens[position];
     }
 
-    // До согласования категорий @ и ^ автономные тесты передают их как IDENTIFIER.
-    bool isPointerSign(const char* sign) const {
-        const Token* token = currentToken();
-        return token && token->type == TokenType::IDENTIFIER && token->lexeme == sign;
+    bool isIntegerLiteral() const {
+        return isCurrentToken(TokenType::DECIMAL_INTEGER) || isCurrentToken(TokenType::HEX_INTEGER);
     }
 
     bool isCurrentToken(TokenType type) const {
@@ -77,7 +75,7 @@ private:
         if (token == nullptr || token->type != type) return false;
         if (type == TokenType::IDENTIFIER) {
             const std::string name = normalize(token->lexeme);
-            if (name == "div" || name == "true" || name == "false" || name == "^" || name == "@") return false;
+            if (name == "div" || name == "true" || name == "false") return false;
         }
         return true;
     }
@@ -181,7 +179,11 @@ private:
                 ++position;
             }
             const Token* literal = currentToken();
-            if (!readRequiredToken(TokenType::DECIMAL_INTEGER, "целочисленный литерал")) return false;
+            if (!isIntegerLiteral()) {
+                reportUnexpectedToken("целочисленный литерал");
+                return false;
+            }
+            ++position;
             const int magnitude = integerMagnitude(*literal, minus);
             if (magnitude < 0) return false;
             symbol.value = minus ? -magnitude : magnitude;
@@ -203,7 +205,7 @@ private:
 
         if (!readRequiredToken(TokenType::COLON, "':'")) return false;
         ValueType type;
-        if (isPointerSign("^")) {
+        if (isCurrentToken(TokenType::CARET)) {
             ++position;
             if (!isCurrentToken(TokenType::INTEGER_TYPE)) {
                 reportUnexpectedToken("'integer' после '^'");
@@ -404,7 +406,7 @@ private:
             return false;
         }
         ValueType targetType = symbol.type;
-        if (isPointerSign("^")) {
+        if (isCurrentToken(TokenType::CARET)) {
             if (!readDereference(targetType)) return false;
             node.indirect = true;
         }
@@ -578,7 +580,7 @@ private:
         const Token& token = tokens[position];
         if (!checkNesting(token, depth)) return NO_EXPRESSION;
         ++position;
-        if (token.type == TokenType::MINUS && isCurrentToken(TokenType::DECIMAL_INTEGER)) {
+        if (token.type == TokenType::MINUS && isIntegerLiteral()) {
             return readInteger(&token);
         }
         const Operation operation = token.type == TokenType::PLUS ? Operation::Positive : Operation::Negative;
@@ -596,9 +598,9 @@ private:
             if (!readRequiredToken(TokenType::RIGHT_PAREN, "')'")) return NO_EXPRESSION;
             return expression;
         }
-        if (isCurrentToken(TokenType::DECIMAL_INTEGER)) return readInteger();
+        if (isIntegerLiteral()) return readInteger();
 
-        if (isPointerSign("@")) {
+        if (isCurrentToken(TokenType::AT)) {
             ++position;
             const Token* name = currentToken();
             if (!readRequiredToken(TokenType::IDENTIFIER, "имя переменной после '@'")) return NO_EXPRESSION;
@@ -640,7 +642,7 @@ private:
             node.type = symbol.type;
         }
         ++position;
-        if (node.kind == ExpressionKind::Variable && isPointerSign("^")) {
+        if (node.kind == ExpressionKind::Variable && isCurrentToken(TokenType::CARET)) {
             if (!readDereference(node.type)) return NO_EXPRESSION;
             node.kind = ExpressionKind::Dereference;
         }
@@ -648,7 +650,11 @@ private:
     }
 
     int integerMagnitude(const Token& token, const Token* minus) {
-        const bool isHex = !token.lexeme.empty() && token.lexeme.front() == '$';
+        const bool isHex = token.type == TokenType::HEX_INTEGER;
+        if (isHex && (token.lexeme.empty() || token.lexeme.front() != '$')) {
+            reportError(token, "некорректный целочисленный литерал '" + token.lexeme + "'");
+            return NO_EXPRESSION;
+        }
         const int base = isHex ? 16 : 10;
         const int limit = minus == nullptr ? 32767 : 32768;
         const std::size_t firstDigit = isHex ? 1 : 0;

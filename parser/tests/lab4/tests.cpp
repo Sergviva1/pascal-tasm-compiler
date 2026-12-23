@@ -52,20 +52,20 @@ void mandatoryCase(TokenStorage& input, int test) {
                                {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15}});
             addLine(input, 4, {{TT::PROCEDURE, "procedure", 1}, {TT::IDENTIFIER, "Change", 11},
                                {TT::LEFT_PAREN, "(", 17}, {TT::IDENTIFIER, "p", 18}, {TT::COLON, ":", 19},
-                               {TT::IDENTIFIER, "^", 21}, {TT::INTEGER_TYPE, "integer", 22},
+                               {TT::CARET, "^", 21}, {TT::INTEGER_TYPE, "integer", 22},
                                {TT::RIGHT_PAREN, ")", 29}, {TT::SEMICOLON, ";", 30}});
             addLine(input, 5, {{TT::PROCEDURE, "procedure", 5}, {TT::IDENTIFIER, "Step", 15},
                                {TT::LEFT_PAREN, "(", 19}, {TT::RIGHT_PAREN, ")", 20}, {TT::SEMICOLON, ";", 21}});
             addLine(input, 6, {{TT::BEGIN_KW, "begin", 5}});
-            addLine(input, 7, {{TT::IF, "if", 9}, {TT::IDENTIFIER, "p", 12}, {TT::IDENTIFIER, "^", 13},
+            addLine(input, 7, {{TT::IF, "if", 9}, {TT::IDENTIFIER, "p", 12}, {TT::CARET, "^", 13},
                                {TT::LESS, "<", 15}, {TT::IDENTIFIER, "Limit", 17}, {TT::THEN, "then", 23}});
             addLine(input, 8, {{TT::BEGIN_KW, "begin", 9}});
-            addLine(input, 9, {{TT::IDENTIFIER, "p", 13}, {TT::IDENTIFIER, "^", 14}, {TT::ASSIGN, ":=", 16},
-                               {TT::IDENTIFIER, "p", 19}, {TT::IDENTIFIER, "^", 20}, {TT::PLUS, "+", 22},
+            addLine(input, 9, {{TT::IDENTIFIER, "p", 13}, {TT::CARET, "^", 14}, {TT::ASSIGN, ":=", 16},
+                               {TT::IDENTIFIER, "p", 19}, {TT::CARET, "^", 20}, {TT::PLUS, "+", 22},
                                {TT::DECIMAL_INTEGER, "1", 24}});
             addLine(input, 10, {{TT::END_KW, "end", 9}});
             addLine(input, 11, {{TT::ELSE, "else", 9}});
-            addLine(input, 12, {{TT::IDENTIFIER, "p", 13}, {TT::IDENTIFIER, "^", 14}, {TT::ASSIGN, ":=", 16},
+            addLine(input, 12, {{TT::IDENTIFIER, "p", 13}, {TT::CARET, "^", 14}, {TT::ASSIGN, ":=", 16},
                                 {TT::DECIMAL_INTEGER, "0", 19}});
             addLine(input, 13, {{TT::END_KW, "end", 5}, {TT::SEMICOLON, ";", 8}});
             addLine(input, 14, {{TT::BEGIN_KW, "begin", 1}});
@@ -76,7 +76,7 @@ void mandatoryCase(TokenStorage& input, int test) {
             addLine(input, 18, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::DECIMAL_INTEGER, "5", 10},
                                 {TT::SEMICOLON, ";", 11}});
             addLine(input, 19, {{TT::IDENTIFIER, "Change", 5}, {TT::LEFT_PAREN, "(", 11},
-                                {TT::IDENTIFIER, "@", 12}, {TT::IDENTIFIER, "x", 13}, {TT::RIGHT_PAREN, ")", 14}});
+                                {TT::AT, "@", 12}, {TT::IDENTIFIER, "x", 13}, {TT::RIGHT_PAREN, ")", 14}});
             addLine(input, 20, {{TT::END_KW, "end", 1}, {TT::DOT, ".", 4}});
             input.add({TT::END_OF_FILE, "EOF", 21, 1});
             break;
@@ -104,10 +104,10 @@ void mandatoryCase(TokenStorage& input, int test) {
                                {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15}});
             addLine(input, 3, {{TT::PROCEDURE, "procedure", 1}, {TT::IDENTIFIER, "SetOne", 11},
                                {TT::LEFT_PAREN, "(", 17}, {TT::IDENTIFIER, "p", 18}, {TT::COLON, ":", 19},
-                               {TT::IDENTIFIER, "^", 21}, {TT::INTEGER_TYPE, "integer", 22},
+                               {TT::CARET, "^", 21}, {TT::INTEGER_TYPE, "integer", 22},
                                {TT::RIGHT_PAREN, ")", 29}, {TT::SEMICOLON, ";", 30}});
             addLine(input, 4, {{TT::BEGIN_KW, "begin", 1}});
-            addLine(input, 5, {{TT::IDENTIFIER, "p", 5}, {TT::IDENTIFIER, "^", 6}, {TT::ASSIGN, ":=", 8},
+            addLine(input, 5, {{TT::IDENTIFIER, "p", 5}, {TT::CARET, "^", 6}, {TT::ASSIGN, ":=", 8},
                                {TT::DECIMAL_INTEGER, "1", 11}});
             addLine(input, 6, {{TT::END_KW, "end", 1}, {TT::SEMICOLON, ";", 4}});
             addLine(input, 7, {{TT::BEGIN_KW, "begin", 1}});
@@ -176,18 +176,18 @@ bool checkPointers() {
     TokenStorage input;
     addLine(input, 1, {{TT::PROGRAM, "program", 1}, {TT::IDENTIFIER, "Demo", 9}, {TT::SEMICOLON, ";", 13}});
     addLine(input, 2, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "p", 5}, {TT::COMMA, ",", 6},
-                       {TT::IDENTIFIER, "q", 7}, {TT::COLON, ":", 8}, {TT::IDENTIFIER, "^", 10},
+                       {TT::IDENTIFIER, "q", 7}, {TT::COLON, ":", 8}, {TT::CARET, "^", 10},
                        {TT::INTEGER_TYPE, "integer", 11}, {TT::SEMICOLON, ";", 18}, {TT::IDENTIFIER, "x", 20},
                        {TT::COLON, ":", 21}, {TT::INTEGER_TYPE, "integer", 23}, {TT::SEMICOLON, ";", 30}});
     addLine(input, 3, {{TT::BEGIN_KW, "begin", 1}});
-    addLine(input, 4, {{TT::IDENTIFIER, "p", 5}, {TT::ASSIGN, ":=", 7}, {TT::IDENTIFIER, "@", 10},
+    addLine(input, 4, {{TT::IDENTIFIER, "p", 5}, {TT::ASSIGN, ":=", 7}, {TT::AT, "@", 10},
                        {TT::IDENTIFIER, "x", 11}, {TT::SEMICOLON, ";", 12}});
     addLine(input, 5, {{TT::IDENTIFIER, "q", 5}, {TT::ASSIGN, ":=", 7}, {TT::IDENTIFIER, "p", 10},
                        {TT::SEMICOLON, ";", 11}});
-    addLine(input, 6, {{TT::IDENTIFIER, "q", 5}, {TT::IDENTIFIER, "^", 6}, {TT::ASSIGN, ":=", 8},
-                       {TT::DECIMAL_INTEGER, "$ff", 11}, {TT::SEMICOLON, ";", 14}});
+    addLine(input, 6, {{TT::IDENTIFIER, "q", 5}, {TT::CARET, "^", 6}, {TT::ASSIGN, ":=", 8},
+                       {TT::HEX_INTEGER, "$ff", 11}, {TT::SEMICOLON, ";", 14}});
     addLine(input, 7, {{TT::IDENTIFIER, "x", 5}, {TT::ASSIGN, ":=", 7}, {TT::IDENTIFIER, "p", 10},
-                       {TT::IDENTIFIER, "^", 11}});
+                       {TT::CARET, "^", 11}});
     addLine(input, 8, {{TT::END_KW, "end", 1}, {TT::DOT, ".", 4}});
     input.add({TT::END_OF_FILE, "EOF", 9, 1});
     Result result;
@@ -265,16 +265,16 @@ bool rejects(int test) {
         case 5:
             addLine(input, 2, {{TT::CONST, "const", 1}, {TT::IDENTIFIER, "c", 7}, {TT::EQUAL, "=", 9},
                                {TT::DECIMAL_INTEGER, "1", 11}, {TT::SEMICOLON, ";", 12}, {TT::VAR, "var", 14},
-                               {TT::IDENTIFIER, "p", 18}, {TT::COLON, ":", 19}, {TT::IDENTIFIER, "^", 21},
+                               {TT::IDENTIFIER, "p", 18}, {TT::COLON, ":", 19}, {TT::CARET, "^", 21},
                                {TT::INTEGER_TYPE, "integer", 22}, {TT::SEMICOLON, ";", 29},
                                {TT::BEGIN_KW, "begin", 31}, {TT::IDENTIFIER, "p", 37}, {TT::ASSIGN, ":=", 39},
-                               {TT::IDENTIFIER, "@", 42}, {TT::IDENTIFIER, "c", 43}});
+                               {TT::AT, "@", 42}, {TT::IDENTIFIER, "c", 43}});
             error = "изменяемый integer";
             break;
         case 6:
             addLine(input, 2, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "x", 5}, {TT::COLON, ":", 6},
                                {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15},
-                               {TT::BEGIN_KW, "begin", 17}, {TT::IDENTIFIER, "x", 23}, {TT::IDENTIFIER, "^", 24},
+                               {TT::BEGIN_KW, "begin", 17}, {TT::IDENTIFIER, "x", 23}, {TT::CARET, "^", 24},
                                {TT::ASSIGN, ":=", 26}, {TT::DECIMAL_INTEGER, "0", 29}});
             error = "разыменование";
             break;
@@ -282,7 +282,7 @@ bool rejects(int test) {
             addLine(input, 2, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "x", 5}, {TT::COLON, ":", 6},
                                {TT::INTEGER_TYPE, "integer", 8}, {TT::SEMICOLON, ";", 15},
                                {TT::BEGIN_KW, "begin", 17}, {TT::IDENTIFIER, "x", 23}, {TT::ASSIGN, ":=", 25},
-                               {TT::IDENTIFIER, "x", 28}, {TT::IDENTIFIER, "^", 29}});
+                               {TT::IDENTIFIER, "x", 28}, {TT::CARET, "^", 29}});
             error = "разыменование";
             break;
         case 8:
@@ -314,7 +314,7 @@ bool rejects(int test) {
             break;
         case 11:
             addLine(input, 2, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "p", 5}, {TT::COLON, ":", 6},
-                               {TT::IDENTIFIER, "^", 8}, {TT::BOOLEAN_TYPE, "boolean", 9},
+                               {TT::CARET, "^", 8}, {TT::BOOLEAN_TYPE, "boolean", 9},
                                {TT::SEMICOLON, ";", 16}});
             error = "после '^'";
             break;
@@ -339,7 +339,7 @@ bool rejects(int test) {
             break;
         case 14:
             addLine(input, 2, {{TT::VAR, "var", 1}, {TT::IDENTIFIER, "p", 5}, {TT::COLON, ":", 6},
-                               {TT::IDENTIFIER, "^", 8}, {TT::INTEGER_TYPE, "integer", 9},
+                               {TT::CARET, "^", 8}, {TT::INTEGER_TYPE, "integer", 9},
                                {TT::SEMICOLON, ";", 16}, {TT::BEGIN_KW, "begin", 18}, {TT::IDENTIFIER, "p", 24},
                                {TT::ASSIGN, ":=", 26}, {TT::DECIMAL_INTEGER, "1", 29}});
             error = "нельзя присвоить";
