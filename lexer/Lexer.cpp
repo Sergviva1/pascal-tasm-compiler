@@ -1,12 +1,11 @@
 #include "Lexer.h"
 #include <cctype>
 #include <iostream>
+#include <limits>
 
-// Таблица используется только для поиска ключевых слов.
-// Это не хранилище токенов и не STL-контейнер для списка токенов.
-// Если преподаватель запрещает любые STL-контейнеры вообще,
-// замените её последовательностью сравнений строк.
-static TokenType keywordType(const std::string& word, bool& found) {
+using namespace std;
+
+static TokenType keywordType(const string& word, bool& found) {
     struct Keyword { const char* text; TokenType type; };
     static const Keyword keywords[] = {
         {"program", TokenType::PROGRAM}, {"var", TokenType::VAR},
@@ -27,10 +26,7 @@ static TokenType keywordType(const std::string& word, bool& found) {
     };
 
     for (const Keyword& item : keywords) {
-        std::string candidate = item.text;
-        for (char& c : candidate)
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (candidate == word) {
+        if (word == item.text) {
             found = true;
             return item.type;
         }
@@ -39,14 +35,21 @@ static TokenType keywordType(const std::string& word, bool& found) {
     return TokenType::IDENTIFIER;
 }
 
-Lexer::Lexer(const std::string& text)
-    : source(text), position(0), line(1), column(1), hasError(false) {}
+static int hexValue(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+Lexer::Lexer(const string& text)
+    : source(text), position(0), line(1), column(1), hasError(false), storageError(false) {}
 
 char Lexer::current() const {
     return position < source.size() ? source[position] : '\0';
 }
 
-char Lexer::peek(std::size_t offset) const {
+char Lexer::peek(size_t offset) const {
     return position + offset < source.size() ? source[position + offset] : '\0';
 }
 
@@ -63,34 +66,40 @@ char Lexer::advance() {
 }
 
 void Lexer::skipWhitespace() {
-    while (current() != '\0' &&
-           std::isspace(static_cast<unsigned char>(current()))) {
+    while (current() != '\0' && isspace(static_cast<unsigned char>(current())))
         advance();
+}
+
+bool Lexer::addToken(TokenType type, const string& lexeme, int tokenLine, int tokenColumn) {
+    if (!tokens.add(Token{type, lexeme, tokenLine, tokenColumn})) {
+        if (!storageError) {
+            cerr << "Ошибка: недостаточно памяти для хранения токенов (строка "
+                 << tokenLine << ", столбец " << tokenColumn << ")\n";
+        }
+        storageError = true;
+        hasError = true;
+        return false;
     }
+    return true;
 }
 
-void Lexer::addToken(TokenType type, const std::string& lexeme,
-                     int tokenLine, int tokenColumn) {
-    tokens.add(Token{type, lexeme, tokenLine, tokenColumn});
-}
-
-void Lexer::reportError(const std::string& message, int errorLine, int errorColumn) {
-    std::cerr << "Лексическая ошибка: " << message
-              << " (строка " << errorLine
-              << ", столбец " << errorColumn << ")\n";
+void Lexer::reportError(const string& message, int errorLine, int errorColumn) {
+    cerr << "Лексическая ошибка: " << message
+         << " (строка " << errorLine
+         << ", столбец " << errorColumn << ")\n";
     hasError = true;
 }
 
 void Lexer::readIdentifierOrKeyword() {
     int startLine = line, startColumn = column;
-    std::string lexeme;
+    string lexeme;
 
-    while (std::isalnum(static_cast<unsigned char>(current())) || current() == '_')
+    while (isalnum(static_cast<unsigned char>(current())) || current() == '_')
         lexeme += advance();
 
-    std::string lowered = lexeme;
+    string lowered = lexeme;
     for (char& c : lowered)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
 
     bool found = false;
     TokenType type = keywordType(lowered, found);
@@ -99,13 +108,122 @@ void Lexer::readIdentifierOrKeyword() {
 
 void Lexer::readNumber() {
     int startLine = line, startColumn = column;
-    std::string lexeme;
+    string lexeme;
+    unsigned long long value = 0;
+    bool overflow = false;
 
-    while (std::isdigit(static_cast<unsigned char>(current())))
-        lexeme += advance();
+    while (isdigit(static_cast<unsigned char>(current()))) {
+        int digit = advance() - '0';
+        lexeme += static_cast<char>('0' + digit);
+        if (value > (2147483647ULL - static_cast<unsigned long long>(digit)) / 10ULL)
+            overflow = true;
+        else if (!overflow)
+            value = value * 10ULL + static_cast<unsigned long long>(digit);
+    }
+
+    if (isalpha(static_cast<unsigned char>(current())) || current() == '_') {
+        while (isalnum(static_cast<unsigned char>(current())) || current() == '_')
+            lexeme += advance();
+        reportError("неверный формат десятичного числа '" + lexeme + "'", startLine, startColumn);
+        return;
+    }
+
+    if (overflow) {
+        reportError("десятичное число выходит за пределы 32-битного диапазона '" + lexeme + "'", startLine, startColumn);
+        return;
+    }
 
     addToken(TokenType::DECIMAL_INTEGER, lexeme, startLine, startColumn);
 }
+
+void Lexer::readHexNumber() {
+    int startLine = line, startColumn = column;
+    string lexeme;
+    lexeme += advance();
+    unsigned long long value = 0;
+    bool valid = false;
+    bool overflow = false;
+
+    while (isalnum(static_cast<unsigned char>(current())) || current() == '_') {
+        char c = advance();
+        lexeme += c;
+        int digit = hexValue(c);
+        if (digit < 0) {
+            valid = false;
+            while (isalnum(static_cast<unsigned char>(current())) || current() == '_')
+                lexeme += advance();
+            reportError("неверный формат шестнадцатеричного числа '" + lexeme + "'", startLine, startColumn);
+            return;
+        }
+        valid = true;
+        if (value > (2147483647ULL - static_cast<unsigned long long>(digit)) / 16ULL)
+            overflow = true;
+        else if (!overflow)
+            value = value * 16ULL + static_cast<unsigned long long>(digit);
+    }
+
+    if (!valid) {
+        reportError("после '$' ожидаются шестнадцатеричные цифры", startLine, startColumn);
+        return;
+    }
+    if (overflow) {
+        reportError("шестнадцатеричное число выходит за пределы 32-битного диапазона '" + lexeme + "'", startLine, startColumn);
+        return;
+    }
+    addToken(TokenType::HEX_INTEGER, lexeme, startLine, startColumn);
+}
+
+void Lexer::readString() {
+    int startLine = line, startColumn = column;
+    string lexeme;
+    lexeme += advance();
+
+    while (current() != '\0' && current() != '\n') {
+        char c = advance();
+        lexeme += c;
+        if (c == '\'') {
+            if (current() == '\'') {
+                lexeme += advance();
+            } else {
+                addToken(TokenType::STRING_LITERAL, lexeme, startLine, startColumn);
+                return;
+            }
+        }
+    }
+
+    reportError("незакрытый строковый литерал", startLine, startColumn);
+}
+
+void Lexer::readComment() {
+    int startLine = line;
+    int startColumn = column;
+    string lexeme;
+
+    lexeme += advance();
+
+    while (current() != '\0' && current() != '}') {
+        lexeme += advance();
+    }
+
+    if (current() == '\0') {
+        reportError(
+            "незакрытый комментарий",
+            startLine,
+            startColumn
+        );
+        return;
+    }
+
+    lexeme += advance();
+
+    addToken(
+        TokenType::COMMENT,
+        lexeme,
+        startLine,
+        startColumn
+    );
+}
+
 
 bool Lexer::analyze() {
     while (current() != '\0') {
@@ -115,20 +233,43 @@ bool Lexer::analyze() {
         int startLine = line, startColumn = column;
         char c = current();
 
-        if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
-            readIdentifierOrKeyword();
+        if (c == '{') {
+            readComment();
+            if (storageError) return false;
             continue;
         }
 
-        if (std::isdigit(static_cast<unsigned char>(c))) {
+
+        if (isalpha(static_cast<unsigned char>(c)) || c == '_') {
+            readIdentifierOrKeyword();
+            if (storageError) return false;
+            continue;
+        }
+
+        if (isdigit(static_cast<unsigned char>(c))) {
             readNumber();
+            if (storageError) return false;
+            continue;
+        }
+
+        if (c == '$') {
+            readHexNumber();
+            if (storageError) return false;
+            continue;
+        }
+
+        if (c == '\'') {
+            readString();
+            if (storageError) return false;
             continue;
         }
 
         if (c == ':' && peek() == '=') {
-            std::string op;
-            op += advance(); op += advance();
+            string op;
+            op += advance();
+            op += advance();
             addToken(TokenType::ASSIGN, op, startLine, startColumn);
+            if (storageError) return false;
             continue;
         }
 
@@ -141,6 +282,7 @@ bool Lexer::analyze() {
             case '.': type = TokenType::DOT; break;
             case '(': type = TokenType::LEFT_PAREN; break;
             case ')': type = TokenType::RIGHT_PAREN; break;
+            case '^': type = TokenType::CARET; break;
             case '+': type = TokenType::PLUS; break;
             case '-': type = TokenType::MINUS; break;
             case '*': type = TokenType::STAR; break;
@@ -155,6 +297,7 @@ bool Lexer::analyze() {
                 } else {
                     addToken(TokenType::LESS, "<", startLine, startColumn);
                 }
+                if (storageError) return false;
                 continue;
             case '>':
                 advance();
@@ -163,20 +306,23 @@ bool Lexer::analyze() {
                 } else {
                     addToken(TokenType::GREATER, ">", startLine, startColumn);
                 }
+                if (storageError) return false;
                 continue;
             default: recognized = false; type = TokenType::END_OF_FILE; break;
         }
 
         if (!recognized) {
-            reportError(std::string("недопустимый символ '") + c + "'", startLine, startColumn);
+            reportError(string("недопустимый символ '") + c + "'", startLine, startColumn);
             advance();
         } else {
-            std::string lexeme(1, advance());
+            string lexeme(1, advance());
             addToken(type, lexeme, startLine, startColumn);
+            if (storageError) return false;
         }
     }
 
-    addToken(TokenType::END_OF_FILE, "EOF", line, column);
+    if (!storageError)
+        addToken(TokenType::END_OF_FILE, "EOF", line, column);
     return !hasError;
 }
 
@@ -216,11 +362,13 @@ const char* tokenTypeName(TokenType type) {
         case TokenType::OR: return "OR";
         case TokenType::IDENTIFIER: return "IDENTIFIER";
         case TokenType::DECIMAL_INTEGER: return "DECIMAL_INTEGER";
+        case TokenType::HEX_INTEGER: return "HEX_INTEGER";
         case TokenType::ASSIGN: return "ASSIGN";
         case TokenType::COLON: return "COLON";
         case TokenType::SEMICOLON: return "SEMICOLON";
         case TokenType::COMMA: return "COMMA";
         case TokenType::DOT: return "DOT";
+        case TokenType::CARET: return "CARET";
         case TokenType::LEFT_PAREN: return "LEFT_PAREN";
         case TokenType::RIGHT_PAREN: return "RIGHT_PAREN";
         case TokenType::PLUS: return "PLUS";

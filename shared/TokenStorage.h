@@ -1,26 +1,44 @@
 #pragma once
 #include "Token.h"
-#include <iostream>
+#include <cstddef>
+#include <limits>
+#include <new>
 #include <stdexcept>
 
-// Собственное динамическое хранилище токенов.
-// STL-контейнеры (vector, list, map и т. п.) не используются.
 class TokenStorage {
 private:
     Token* data;
     std::size_t count;
     std::size_t capacity;
 
-    void grow() {
-        std::size_t newCapacity = (capacity == 0) ? 16 : capacity * 2;
-        Token* newData = new Token[newCapacity];
+    bool grow() {
+        if (capacity > std::numeric_limits<std::size_t>::max() / 2)
+            return false;
 
-        for (std::size_t i = 0; i < count; ++i)
-            newData[i] = data[i];
+        std::size_t newCapacity = (capacity == 0) ? 16 : capacity * 2;
+
+        if (newCapacity > std::numeric_limits<std::size_t>::max() / sizeof(Token))
+            return false;
+
+        Token* newData = new (std::nothrow) Token[newCapacity];
+
+        if (newData == nullptr)
+            return false;
+
+        try {
+            for (std::size_t i = 0; i < count; ++i)
+                newData[i] = data[i];
+        }
+        catch (...) {
+            delete[] newData;
+            return false;
+        }
 
         delete[] data;
         data = newData;
         capacity = newCapacity;
+
+        return true;
     }
 
 public:
@@ -33,10 +51,19 @@ public:
     TokenStorage(const TokenStorage&) = delete;
     TokenStorage& operator=(const TokenStorage&) = delete;
 
-    void add(const Token& token) {
-        if (count == capacity)
-            grow();
-        data[count++] = token;
+    bool add(const Token& token) {
+        if (count == capacity && !grow())
+            return false;
+
+        try {
+            data[count] = token;
+        }
+        catch (...) {
+            return false;
+        }
+
+        ++count;
+        return true;
     }
 
     std::size_t size() const { return count; }
