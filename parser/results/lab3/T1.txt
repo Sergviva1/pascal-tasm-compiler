@@ -1,0 +1,39 @@
+Program
+  ConstDeclaration: limit : integer = 10
+  ConstDeclaration: enabled : boolean = true
+  VarDeclaration: x : integer
+  VarDeclaration: y : integer
+  VarDeclaration: flag : boolean
+  Block
+    Assignment
+      Target: x
+      Binary: + : integer
+        IntegerLiteral: 5
+        IntegerLiteral: 2
+    Assignment
+      Target: flag
+      Binary: and : boolean
+        Binary: < : boolean
+          Variable: x
+          Constant: limit
+        Constant: enabled
+    If
+      Condition
+        Variable: flag
+      Then
+        Assignment
+          Target: y
+          Binary: * : integer
+            Variable: x
+            IntegerLiteral: 2
+      Else
+        Assignment
+          Target: y
+          IntegerLiteral: 0
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+limit | константа | integer | глобальная | 3:5
+enabled | константа | boolean | глобальная | 4:5
+x | переменная | integer | глобальная | 6:5
+y | переменная | integer | глобальная | 6:8
+flag | переменная | boolean | глобальная | 7:5

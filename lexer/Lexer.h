@@ -1,3 +1,4 @@
+
 #pragma once
 #include "TokenStorage.h"
 #include <string>
@@ -10,19 +11,29 @@ private:
     int column;
     TokenStorage tokens;
     bool hasError;
+    bool storageError;
 
     char current() const;
     char peek(std::size_t offset = 1) const;
     char advance();
+
     void skipWhitespace();
     void readIdentifierOrKeyword();
     void readNumber();
-    void addToken(TokenType type, const std::string& lexeme, int tokenLine, int tokenColumn);
-    void reportError(const std::string& message, int errorLine, int errorColumn);
+    void readHexNumber();
+    void readString();
+    void readComment(bool keepComments);
+
+    bool addToken(TokenType type, const std::string& lexeme,
+        int tokenLine, int tokenColumn);
+
+    void reportError(const std::string& message,
+        int errorLine, int errorColumn);
 
 public:
     explicit Lexer(const std::string& text);
-    bool analyze();
+
+    bool analyze(bool keepComments = false);
     const TokenStorage& getTokens() const;
     bool failed() const;
 };

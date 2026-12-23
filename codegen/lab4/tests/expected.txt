@@ -1,0 +1,63 @@
+ЛР4. Вариант 10. Генератор кода Intel 8086.
+Совместим с AST синтаксического анализатора team/parser (1376bcb).
+
+T1. DoubleIt(n): локальная x = n * 2 = 6, глобальная x остаётся равной 3.
+    В памяти v_0 = 0003h.
+T2. Вложенная процедура Step использует параметр p внешней процедуры
+    Change. При x = 5, limit = 10 выполняется p^ := p^ + 1.
+    В памяти v_1 = 0006h.
+T3. Недопустимое присваивание константе. cannot assign to a constant.
+T4. Передача integer вместо ^integer. argument type mismatch.
+T1 и T2 получены непосредственно функцией parse() на обязательных тестах
+ЛР4 парсера. T3 и T4 — намеренно некорректные AST для самостоятельной
+проверки генератора; исходные ошибочные программы отклоняет сам парсер.
+
+Сборка самостоятельной версии из каталога Lab3:
+g++ -std=c++17 main.cpp ast_loader.cpp generator.cpp -o lab4
+Запустить lab4.exe (Linux ./lab4). Для отдельного теста:
+lab4.exe tests/t1.ast TASM/program.asm
+
+В DOSBox из Lab3 выполнить:
+mount c TASM
+c:
+tasm program
+tlink program
+program
+tasm t2
+tlink t2
+t2
+Вывода на экран нет. В TD program и TD t2 остановиться в main
+перед mov ax,4C00h. В обоих тестах глобальная x находится по DS:0000.
+Либо смотреть по меткам v_0 (T1) и v_1 (T2).
+
+Интеграция в общий компилятор:
+В генератор передаётся готовый pascal::parser::Result, содержащий
+Program program и SymbolTable symbols. В ast.h используются определения
+из parser.hpp, если этот заголовок доступен. Для автономной сборки там
+продублированы определения из указанной версии парсера.
+В общем проекте подключить ast.h и parser.hpp и вызвать:
+    pascal::parser::Result r;
+    pascal::parser::Diagnostic d;
+    if (pascal::parser::parse(tokens, r, d))
+        generate(r, "program.asm");
+tokens — TokenStorage, полученный от лексического анализатора.
+При общей сборке включить generator.cpp, исходник parser.cpp, исходники
+лексера и путь -I к parser и shared; не подключать тестовый main.cpp
+генератора, если в проекте уже есть main. ast_loader.cpp нужен только
+для файлового обмена/автономных тестов и функции saveAST().
+Парсер менять не требуется. Проверялось на готовых токенах парсера;
+лексер должен самостоятельно поддерживать @, ^ и шестнадцатеричные
+литералы для сквозной обработки исходного текста.
+
+AST2 — файловая копия Result (не текстовый вывод printResult):
+AST2 symbolCount expressionCount statementCount first
+S index name kind type scope value parameterCount body line column
+E index kind type value symbol operation left right nextArgument
+T index kind target indirect expression first alternative next
+Все enum записываются числом согласно parser.hpp. Индексы с нуля,
+отсутствие ссылки обозначено -1. Запись — saveAST(), чтение — loadAST().
+Старый текстовый формат AST не используется.
+
+integer и boolean занимают одно слово; ^integer — два слова
+(offset и segment). Для процедур используются кадры BP, статическая
+ссылка на внешний кадр и передача параметров через стек.

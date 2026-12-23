@@ -1,0 +1,38 @@
+Program
+  VarDeclaration: x : integer
+  VarDeclaration: a : integer
+  VarDeclaration: b : integer
+  VarDeclaration: c : integer
+  VarDeclaration: flag : boolean
+  Block
+    Assignment
+      Target: x
+      Binary: - : integer
+        Binary: - : integer
+          Variable: a
+          Variable: b
+        Variable: c
+    Assignment
+      Target: x
+      IntegerLiteral: -32768
+    Assignment
+      Target: x
+      Binary: div : integer
+        Unary: + : integer
+          Variable: x
+        IntegerLiteral: 2
+    Assignment
+      Target: flag
+      Binary: or : boolean
+        Binary: and : boolean
+          Unary: not : boolean
+            BooleanLiteral: false
+          BooleanLiteral: true
+        BooleanLiteral: false
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+x | переменная | integer | глобальная | 2:5
+a | переменная | integer | глобальная | 2:8
+b | переменная | integer | глобальная | 2:11
+c | переменная | integer | глобальная | 2:14
+flag | переменная | boolean | глобальная | 3:5

@@ -1,0 +1,43 @@
+(* Грамматика компилятора, вариант № 10. Начальное правило — program.
+   Текущая поддержка конструкций описана в language.md. *)
+
+program = "program", IDENTIFIER, ";", declarations, block, ".", END_OF_FILE ;
+declarations = [ const_section ], [ var_section ], { procedure_decl } ;
+const_section = "const", const_decl, { const_decl } ;
+const_decl = IDENTIFIER, "=", const_value, ";" ;
+const_value = ( [ "+" | "-" ], integer_literal ) | boolean_literal ;
+var_section = "var", var_decl, { var_decl } ;
+var_decl = names, ":", type_ref, ";" ;
+names = IDENTIFIER, { ",", IDENTIFIER } ;
+type_ref = "integer" | "boolean" | "^", "integer" ;
+
+procedure_decl = "procedure", IDENTIFIER, [ "(", [ formal_params ], ")" ], ";",
+                 declarations, block, ";" ;
+formal_params = formal_group, { ";", formal_group } ;
+formal_group = names, ":", type_ref ;
+
+block = "begin", [ statement, { ";", statement }, [ ";" ] ], "end" ;
+statement = closed_statement | open_statement ;
+closed_statement = simple_statement
+                 | "if", expression, "then", closed_statement, "else", closed_statement ;
+open_statement = "if", expression, "then", statement
+               | "if", expression, "then", closed_statement, "else", open_statement ;
+simple_statement = assignment | call | block ;
+assignment = designator, ":=", expression ;
+designator = IDENTIFIER, [ "^" ] ;
+call = IDENTIFIER, "(", [ arguments ], ")" ;
+arguments = expression, { ",", expression } ;
+
+expression = disjunction ;
+disjunction = conjunction, { "or", conjunction } ;
+conjunction = negation, { "and", negation } ;
+negation = "not", negation | comparison ;
+comparison = sum, [ relation, sum ] ;
+relation = "=" | "<>" | "<" | "<=" | ">" | ">=" ;
+sum = product, { ( "+" | "-" ), product } ;
+product = unary, { ( "*" | "div" ), unary } ;
+unary = ( "+" | "-" ), unary | primary ;
+primary = integer_literal | boolean_literal | designator | "@", IDENTIFIER
+        | "(", expression, ")" ;
+integer_literal = DECIMAL_INTEGER | HEX_INTEGER ;
+boolean_literal = "true" | "false" ;

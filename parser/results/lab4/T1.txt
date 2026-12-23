@@ -1,0 +1,23 @@
+Program
+  VarDeclaration: x : integer
+  Procedure: doubleit
+    Parameter: n : integer
+    VarDeclaration: x : integer
+    Block
+      Assignment
+        Target: x
+        Binary: * : integer
+          Variable: n
+          IntegerLiteral: 2
+  Block
+    Assignment
+      Target: x
+      IntegerLiteral: 3
+    Call: doubleit
+      Variable: x
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+x | переменная | integer | глобальная | 2:5
+doubleit | процедура | — | глобальная | 3:11
+n | параметр | integer | doubleit | 3:20
+x | переменная | integer | doubleit | 4:5
