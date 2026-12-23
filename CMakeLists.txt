@@ -10,3 +10,4 @@ target_include_directories(pascal_contracts INTERFACE "${CMAKE_CURRENT_SOURCE_DI
 add_subdirectory(lexer)
 add_subdirectory(parser)
 add_subdirectory(codegen)
+add_subdirectory(compiler)

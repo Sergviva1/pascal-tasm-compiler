@@ -1,0 +1,4 @@
+T1: Created: TASM/program.asm
+T2: Created: TASM/t2.asm
+T3: Expected error: cannot assign to a constant
+T4: Expected error: argument type mismatch

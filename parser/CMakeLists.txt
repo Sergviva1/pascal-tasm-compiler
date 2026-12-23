@@ -2,8 +2,11 @@ add_library(pascal_parser parser.cpp)
 target_include_directories(pascal_parser PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(pascal_parser PUBLIC pascal_contracts)
 
+add_library(pascal_source_file source_file.cpp)
+target_link_libraries(pascal_source_file PUBLIC pascal_parser PRIVATE pascal_lexer)
+
 add_executable(parser_cli main.cpp)
-target_link_libraries(parser_cli PRIVATE pascal_parser pascal_lexer)
+target_link_libraries(parser_cli PRIVATE pascal_source_file)
 
 if(BUILD_TESTING)
     foreach(lab IN ITEMS lab1 lab2 lab3 lab4)
