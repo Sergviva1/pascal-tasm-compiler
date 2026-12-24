@@ -1,4 +1,4 @@
-if(CASE MATCHES "^(T1|T2|Hex|Comments)$")
+if(CASE MATCHES "^(T1|T2|Hex|Comments|Nested|Relations)$")
     set(expected_status 0)
 else()
     set(expected_status 3)

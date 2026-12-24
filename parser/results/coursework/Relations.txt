@@ -1,0 +1,38 @@
+Program
+  ConstDeclaration: c : integer = 1
+  VarDeclaration: b : boolean
+  Block
+    Assignment
+      Target: b
+      Binary: = : boolean
+        Constant: c
+        IntegerLiteral: 2
+    Assignment
+      Target: b
+      Binary: <> : boolean
+        Constant: c
+        IntegerLiteral: 2
+    Assignment
+      Target: b
+      Binary: < : boolean
+        Constant: c
+        IntegerLiteral: 2
+    Assignment
+      Target: b
+      Binary: <= : boolean
+        Constant: c
+        IntegerLiteral: 2
+    Assignment
+      Target: b
+      Binary: > : boolean
+        Constant: c
+        IntegerLiteral: 2
+    Assignment
+      Target: b
+      Binary: >= : boolean
+        Constant: c
+        IntegerLiteral: 2
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+c | константа | integer | глобальная | 2:7
+b | переменная | boolean | глобальная | 3:5

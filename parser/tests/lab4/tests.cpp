@@ -137,6 +137,30 @@ bool checkScope() {
     return call.target == 1 && call.expression >= 0 && ast.expressions[call.expression].symbol == global.target;
 }
 
+bool checkCombined() {
+    TokenStorage input;
+    mandatoryCase(input, 2);
+    Result result;
+    Diagnostic diagnostic;
+    if (!parse(input, result, diagnostic)) return false;
+    const Program& ast = result.program;
+    const Symbol* symbols = result.symbols.entries;
+    const Statement* s = ast.statements;
+    const Expression* e = ast.expressions;
+    if (result.symbols.count != 5 || ast.statementCount != 7 || ast.expressionCount != 9) return false;
+    if (symbols[0].value != 10 || symbols[2].body != 4 || symbols[2].parameterCount != 1 ||
+        symbols[3].scope != 2 || symbols[4].scope != 2 || symbols[4].body != 0) return false;
+    if (ast.first != 5 || s[5].target != 1 || s[5].next != 6 || s[6].target != 2 ||
+        s[6].expression != 8 || e[8].kind != ExpressionKind::Address || e[8].symbol != 1) return false;
+    if (s[4].kind != StatementKind::Call || s[4].target != 4 || s[4].expression != NO_EXPRESSION) return false;
+    if (s[0].kind != StatementKind::If || s[0].expression != 2 || s[0].first != 1 || s[0].alternative != 3 ||
+        s[1].kind != StatementKind::Block || s[1].first != 2) return false;
+    if (e[2].operation != Operation::Less || e[2].type != ValueType::Boolean || e[2].left != 0 || e[2].right != 1 ||
+        e[0].kind != ExpressionKind::Dereference || e[0].symbol != 3 || e[1].symbol != 0) return false;
+    return s[2].indirect && s[2].target == 3 && s[2].expression == 5 && e[5].operation == Operation::Add &&
+           e[3].symbol == 3 && s[3].indirect && s[3].target == 3 && s[3].expression == 6;
+}
+
 bool checkArguments() {
     TokenStorage input;
     addLine(input, 1, {{TT::PROGRAM, "program", 1}, {TT::IDENTIFIER, "Demo", 9}, {TT::SEMICOLON, ";", 13}});
@@ -365,7 +389,7 @@ bool rejects(int test) {
 }
 
 bool extraCases() {
-    bool ok = checkScope() && checkArguments() && checkPointers() && checkProcedureLimit();
+    bool ok = checkScope() && checkCombined() && checkArguments() && checkPointers() && checkProcedureLimit();
     for (int i = 1; i <= 15; ++i) ok &= rejects(i);
     return ok;
 }
