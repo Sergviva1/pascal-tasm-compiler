@@ -21,8 +21,6 @@ CMakeUserPresets.json
 # Локальные документы и презентации
 COURSEWORK*.md
 [Cc]oursework*.md
-/docs/*[Вв]ариант*.txt
-/docs/*[Мм]етодич*
 *.pdf
 *.doc
 *.docx
@@ -30,6 +28,10 @@ COURSEWORK*.md
 *.pptx
 *.odt
 *.odp
+
+# Локальные материалы в docs/ — имена могут содержать разные префиксы
+/docs/*[Вв]ариант*.txt
+/docs/*[Мм]етодич*
 
 # Настройки IDE конкретной машины
 .vs/
