@@ -18,6 +18,19 @@ CMakeUserPresets.json
 *.map
 # Эталонные .asm и тестовые .pas можно хранить в Git.
 
+# Локальные документы и презентации
+COURSEWORK*.md
+[Cc]oursework*.md
+/docs/*[Вв]ариант*.txt
+/docs/*[Мм]етодич*
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.odt
+*.odp
+
 # Настройки IDE конкретной машины
 .vs/
 .idea/
