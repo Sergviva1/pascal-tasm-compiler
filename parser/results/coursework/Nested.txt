@@ -1,0 +1,25 @@
+Program
+  VarDeclaration: x : integer
+  Block
+    If
+      Condition
+        BooleanLiteral: true
+      Then
+        If
+          Condition
+            BooleanLiteral: false
+          Then
+            If
+              Condition
+                BooleanLiteral: true
+              Then
+                Assignment
+                  Target: x
+                  IntegerLiteral: 1
+              Else
+                Assignment
+                  Target: x
+                  IntegerLiteral: 2
+Таблица символов
+Имя | Категория | Тип | Область | Объявление
+x | переменная | integer | глобальная | 2:5

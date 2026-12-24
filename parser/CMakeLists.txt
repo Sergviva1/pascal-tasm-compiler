@@ -9,6 +9,7 @@ add_executable(parser_cli main.cpp)
 target_link_libraries(parser_cli PRIVATE pascal_source_file)
 
 if(BUILD_TESTING)
+    add_subdirectory(tests/coursework)
     foreach(lab IN ITEMS lab1 lab2 lab3 lab4)
         set(runner parser_${lab}_tests)
         add_executable(${runner} tests/${lab}/tests.cpp)
